@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
 	createPlacesData,
 	createTopoPathsData,
+	formatMapHash,
 	getMapPadding,
 	getPreferredClimbingType,
+	parseMapHash,
 	selectionExpression,
 	sortClimbingTypes
 } from '$lib/assets/js/climbing-map-utils.js';
@@ -150,5 +152,25 @@ describe('climbing map utilities', () => {
 		expect(getPreferredClimbingType(undefined)).toBe('');
 		expect(getPreferredClimbingType([])).toBe('');
 		expect(sortClimbingTypes('bouldering')).toEqual(['bouldering']);
+	});
+
+	it('parses and formats MapLibre coordinate hashes while ignoring section anchors', () => {
+		expect(parseMapHash('#8/48/16')).toEqual({ zoom: 8, center: [16, 48] });
+		expect(parseMapHash('#14.25/47.4667/13.5231/15/45')).toEqual({
+			zoom: 14.25,
+			center: [13.5231, 47.4667],
+			bearing: 15,
+			pitch: 45
+		});
+		expect(parseMapHash('#gebiete')).toBeNull();
+		expect(parseMapHash('#gpx')).toBeNull();
+		expect(parseMapHash('#einreichen')).toBeNull();
+		expect(parseMapHash('')).toBeNull();
+		expect(parseMapHash('#30/48/16')).toBeNull();
+
+		expect(formatMapHash({ zoom: 8, center: [16, 48] })).toBe('#8/48/16');
+		expect(formatMapHash({ zoom: 12.5, center: { lng: 13.5231, lat: 47.4667 }, pitch: 40 })).toBe(
+			'#12.5/47.4667/13.5231/0/40'
+		);
 	});
 });

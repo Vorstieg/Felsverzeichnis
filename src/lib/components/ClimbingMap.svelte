@@ -17,7 +17,9 @@
 	import {
 		createPlacesData,
 		createTopoPathsData,
+		formatMapHash,
 		getMapPadding as calculateMapPadding,
+		parseMapHash,
 		selectionExpression
 	} from '$lib/assets/js/climbing-map-utils.js';
 
@@ -522,18 +524,39 @@
 	onMount(async () => {
 		maplibregl.setWorkerUrl(maplibreWorkerUrl);
 		registerCustomTiles(maplibregl);
+		const initialHashCamera = !isHidden ? parseMapHash(window.location.hash) : null;
 		map = new maplibregl.Map({
 			container: mapElement,
-			zoom: cameraTarget?.type === 'center' ? cameraTarget.zoom : 8,
-			center: cameraTarget?.type === 'center' ? cameraTarget.center : [16.0, 48.0],
-			pitch: 0,
-			hash: true,
+			zoom: initialHashCamera?.zoom ?? (cameraTarget?.type === 'center' ? cameraTarget.zoom : 8),
+			center:
+				initialHashCamera?.center ??
+				(cameraTarget?.type === 'center' ? cameraTarget.center : [16.0, 48.0]),
+			bearing: initialHashCamera?.bearing ?? 0,
+			pitch: initialHashCamera?.pitch ?? 0,
+			hash: false,
 			style: base + '/terrain.json',
 			transformRequest: (url) => transformTileRequest(url, viaFerrataTilesUrl),
 			maxZoom: 18,
 			maxPitch: 75
 		});
 		if (import.meta.env.DEV && typeof window !== 'undefined') window.__climbingMap = map;
+
+		map.on('moveend', () => {
+			if (isHidden) return;
+			const nextHash = formatMapHash({
+				zoom: map.getZoom(),
+				center: map.getCenter(),
+				bearing: map.getBearing(),
+				pitch: map.getPitch()
+			});
+			if (window.location.hash !== nextHash) {
+				window.history.replaceState(
+					window.history.state,
+					'',
+					`${window.location.pathname}${window.location.search}${nextHash}`
+				);
+			}
+		});
 
 		map.addControl(
 			new maplibregl.GeolocateControl({
@@ -858,7 +881,20 @@
 	}
 
 	$effect(() => {
+		const handleHashChange = () => {
+			if (isHidden || !map) return;
+			const parsed = parseMapHash(window.location.hash);
+			if (!parsed) return;
+			map.jumpTo({
+				center: parsed.center,
+				zoom: parsed.zoom,
+				bearing: parsed.bearing ?? 0,
+				pitch: parsed.pitch ?? 0
+			});
+		};
+		window.addEventListener('hashchange', handleHashChange);
 		return () => {
+			window.removeEventListener('hashchange', handleHashChange);
 			window.removeEventListener('crag-review:focus-map-target', handleFocusMapTarget);
 		};
 	});

@@ -2,16 +2,75 @@
 	import { base } from '$app/paths';
 	import Logo from '$lib/components/ui/Logo.svelte';
 	import { felsstudioUrl } from '$lib/config.js';
+
 	const studio = felsstudioUrl.replace(/\/$/, '');
 	const bischof = 'europe/austria/salzburg/dachstein-gebirge/bischofsmuetze';
 	const ofen = 'europe/austria/lower-austria/wienerwald/roter-ofen/Hauptsektor';
-	const steps = [
-		['gebiete', 'Gebiet ergänzen oder anlegen'],
-		['zugang', 'Zustieg, Hütten & Öffis'],
-		['sportklettern', '2D-Topos fürs Sportklettern'],
-		['alpinklettern', 'Mehrseillängen'],
-		['gpx', 'GPX bearbeiten'],
-		['einreichen', 'Beitrag prüfen und einreichen']
+
+	const tasks = [
+		{
+			id: 'fix-info',
+			icon: 'fa-pen-to-square',
+			accent: 'accent-slate',
+			time: '~2 Min.',
+			title: 'Text, Infos oder Fotos korrigieren',
+			description:
+				'Beschreibung, Zustiegshinweise, Sperren, Felsart oder Übersichtsfotos bei einem bestehenden Gebiet ergänzen.',
+			ctaLabel: 'Gebiet suchen & bearbeiten',
+			href: `${studio}/crags/select`,
+			guides: [{ id: 'gebiete', label: 'Anleitung' }]
+		},
+		{
+			id: 'add-topo',
+			icon: 'fa-route',
+			accent: 'accent-blue',
+			time: '~5–15 Min.',
+			title: '2D-Topo oder Route hinzufügen',
+			description:
+				'Wandfoto hochladen, Sportkletterrouten oder Mehrseillängen zeichnen, Fixpunkte und eigene Symbole setzen.',
+			ctaLabel: '2D Studio öffnen',
+			href: `${studio}/topos/2d/select`,
+			guides: [
+				{ id: 'sportklettern', label: 'Sportklettern' },
+				{ id: 'alpinklettern', label: 'Mehrseillängen' }
+			]
+		},
+		{
+			id: 'add-access',
+			icon: 'fa-person-hiking',
+			accent: 'accent-teal',
+			time: '~5 Min.',
+			title: 'Anreise, Parkplatz oder GPX ergänzen',
+			description:
+				'Öffi-Haltestellen, Parkplätze, Hütten sowie Zustiegs- und Abstiegswege eintragen oder als GPX importieren.',
+			ctaLabel: 'Gebiet & Wege öffnen',
+			href: `${studio}/crags/select`,
+			guides: [
+				{ id: 'zugang', label: 'Anreise' },
+				{ id: 'gpx', label: 'GPX bearbeiten' }
+			]
+		},
+		{
+			id: 'new-crag',
+			icon: 'fa-mountain',
+			accent: 'accent-amber',
+			time: '~10 Min.',
+			title: 'Neues Klettergebiet anlegen',
+			description:
+				'Ein fehlendes Gebiet mit Position auf der Karte, Sektoren, Beschreibung und erstem Topo neu erstellen.',
+			ctaLabel: 'Neues Gebiet anlegen',
+			href: `${studio}/crags/editor`,
+			guides: [{ id: 'gebiete', label: 'Schritt für Schritt' }]
+		}
+	];
+
+	const chapters = [
+		{ id: 'gebiete', num: '01', label: 'Gebiete & Sektoren' },
+		{ id: 'zugang', num: '02', label: 'Anreise & Öffis' },
+		{ id: 'sportklettern', num: '03', label: '2D-Topo' },
+		{ id: 'alpinklettern', num: '04', label: 'Mehrseillängen' },
+		{ id: 'gpx', num: '05', label: 'GPX & Wege' },
+		{ id: 'einreichen', num: '06', label: 'Einreichen' }
 	];
 </script>
 
@@ -19,12 +78,12 @@
 	<title>Mitmachen · Felsstudio-Anleitung | Felsverzeichnis</title>
 	<meta
 		name="description"
-		content="Neue Gebiete anlegen, Zustieg und Anreise beschreiben, 2D-Topos und Mehrseillängen zeichnen und GPX-Wege bearbeiten: die Felsstudio-Anleitung."
+		content="Klettergebiete ergänzen, Anreise und GPX-Zustiege eintragen oder 2D-Topos und Mehrseillängen zeichnen – kostenlos und ohne Konto direkt im Browser."
 	/>
 </svelte:head>
 
 {#snippet screenshot(file: string, alt: string, caption: string)}
-	<figure>
+	<figure class="shot">
 		<a
 			href="{base}/guides/felsstudio/{file}.png"
 			target="_blank"
@@ -39,541 +98,445 @@
 				loading="lazy"
 			/>
 		</a>
-		<figcaption>{caption} <span>Zum Vergrößern anklicken.</span></figcaption>
+		<figcaption>
+			{caption}
+			<span class="shot-hint">Zum Vergrößern anklicken</span>
+		</figcaption>
 	</figure>
 {/snippet}
 
 <div
-	class="guide text-ink pointer-events-auto fixed inset-0 z-[6000] overflow-y-auto bg-white"
+	class="guide text-ink pointer-events-auto fixed inset-0 z-[6000] overflow-y-auto bg-[#faf9f8]"
 	lang="de"
 >
-	<header>
-		<a class="brand" href="{base}/map"><Logo class="h-5 w-5" /> Felsverzeichnis</a>
-		<a class="back" href="{base}/map">Zur Karte <span aria-hidden="true">↗</span></a>
-	</header>
-	<main class="guide-content">
-		<div class="intro">
-			<h1>Mitmachen: Felsstudio-Anleitung</h1>
-			<p class="lead">
-				Hilf mit, Topos und Tourenbeschreibungen für immer kostenlos im Internet zugänglich zu
-				machen. Mit Felsstudio legst du Gebiete an, ergänzt Anreise und Zustieg und zeichnest Topos
-				direkt im Browser – ohne Programmierkenntnisse. Auch eine korrigierte Beschreibung oder eine
-				fehlende Route hilft: Du musst kein vollständiges Gebiet oder Topo erstellen.
-			</p>
-			<p>
-				Du brauchst zum Bearbeiten und Einreichen kein Konto. Dein Beitrag wird geprüft und nach der
-				Freigabe im Felsverzeichnis veröffentlicht.
-			</p>
-			<div class="actions">
-				<a class="studio-link" href="{studio}/crags/select" target="_blank" rel="noreferrer"
-					>Gebiet suchen und ergänzen <span aria-hidden="true">↗</span></a
-				>
-				<span>Sportklettern am Roten Ofen · Alpinklettern an der Bischofsmütze</span>
+	<header class="topbar">
+		<div class="shell topbar-inner">
+			<a class="brand" href="{base}/map">
+				<Logo class="h-5 w-5" />
+				<span>Felsverzeichnis</span>
+			</a>
+			<div class="topbar-actions">
+				<a class="nav-link" href="{base}/map">Zur Karte</a>
+				<a class="btn-primary btn-sm" href="{studio}/crags/select" target="_blank" rel="noreferrer">
+					Felsstudio öffnen <span aria-hidden="true">↗</span>
+				</a>
 			</div>
 		</div>
-		<nav class="steps" aria-label="Inhalt der Anleitung">
-			<p>Was möchtest du beitragen?</p>
-			<p class="chapter-hint">
-				Wähle das Kapitel für deinen Beitrag. Du musst nicht alle Schritte durchgehen. Zum Schluss
-				reichst du deine Änderungen über „Beitrag prüfen und einreichen“ ein.
+	</header>
+
+	<main class="shell guide-main">
+		<!-- Hero -->
+		<section class="hero" aria-labelledby="mitmachen-heading">
+			<div class="pill-row">
+				<span class="pill">Ohne Konto</span>
+				<span class="pill">Direkt im Browser</span>
+				<span class="pill">Kostenlos &amp; offen</span>
+			</div>
+			<h1 id="mitmachen-heading">Mitmachen im Felsverzeichnis</h1>
+			<p class="lead">
+				Hilf mit, Topos und Toureninfos dauerhaft frei zugänglich zu halten. Auch eine einzelne
+				fehlende Route, eine korrigierte Gehzeit oder ein neues Wandfoto hilft – du musst kein
+				komplettes Gebiet anlegen.
 			</p>
-			<ul>
-				{#each steps as [id, label]}
-					<li><a href="#{id}">{label}</a></li>
+		</section>
+
+		<!-- Task-first 2x2 entry cards -->
+		<section class="tasks-section" aria-label="Was möchtest du beitragen?">
+			<div class="tasks-grid">
+				{#each tasks as task}
+					<article class="task-card {task.accent}" data-testid="mitmachen-task-{task.id}">
+						<div class="task-head">
+							<span class="task-icon" aria-hidden="true">
+								<i class="fa-solid {task.icon}"></i>
+							</span>
+							<span class="task-time">{task.time}</span>
+						</div>
+						<h2>{task.title}</h2>
+						<p>{task.description}</p>
+						<div class="task-footer">
+							<a class="btn-card" href={task.href} target="_blank" rel="noreferrer">
+								{task.ctaLabel} <span aria-hidden="true">↗</span>
+							</a>
+							<div class="task-guides">
+								{#each task.guides as guide}
+									<a class="anchor-link" href="#{guide.id}">{guide.label} ↓</a>
+								{/each}
+							</div>
+						</div>
+					</article>
 				{/each}
-			</ul>
+			</div>
+
+			<!-- 3-step micro flow -->
+			<ol class="flow-strip" aria-label="Ablauf eines Beitrags">
+				<li>
+					<span class="flow-num">1</span>
+					<div>
+						<strong>Im Browser bearbeiten</strong>
+						<span>Entwürfe werden lokal automatisch gespeichert.</span>
+					</div>
+				</li>
+				<li>
+					<span class="flow-num">2</span>
+					<div>
+						<strong>Prüfen &amp; Einreichen</strong>
+						<span>Oben rechts im Studio – komplett ohne Login.</span>
+					</div>
+				</li>
+				<li>
+					<span class="flow-num">3</span>
+					<div>
+						<strong>Veröffentlichung</strong>
+						<span>Nach kurzer Prüfung direkt live im Felsverzeichnis.</span>
+					</div>
+				</li>
+			</ol>
+
+			<div class="examples-bar">
+				<span class="examples-label">Direkt an echten Beispielen ausprobieren:</span>
+				<a href="{studio}/topos/2d/editor/{ofen}" target="_blank" rel="noreferrer">
+					Roter Ofen · Sportklettern ↗
+				</a>
+				<a href="{studio}/topos/2d/editor/{bischof}" target="_blank" rel="noreferrer">
+					Bischofsmütze · Mehrseillänge ↗
+				</a>
+			</div>
+		</section>
+
+		<!-- Chapter jump navigation -->
+		<nav class="chapter-nav" aria-label="Kapitel der Anleitung">
+			<span class="chapter-nav-title">Kurzanleitung nach Thema</span>
+			<div class="chapter-pills">
+				{#each chapters as chapter}
+					<a class="chapter-pill" href="#{chapter.id}">
+						<span class="chapter-num">{chapter.num}</span>
+						<span>{chapter.label}</span>
+					</a>
+				{/each}
+			</div>
 		</nav>
 
-		<section id="gebiete">
-			<p class="eyebrow">01 · Gebiet ergänzen oder anlegen</p>
-			<h2>Starte mit deinem Gebiet im Gebiets-Studio</h2>
-			<p>
-				Im <strong>Gebiets-Studio</strong> erfasst du den Namen, die Lage und die Beschreibung eines Gebiets.
-				Dazu kommen Sektoren, Anreiseinformationen und Zustiegswege.
-			</p>
-			<h3>Ein vorhandenes Klettergebiet ergänzen</h3>
-			<p>
-				Öffne das <a href="{studio}/crags/select" target="_blank" rel="noreferrer">Gebiets-Studio</a
-				>, suche nach dem Klettergebiet und öffne den vorhandenen Eintrag. Für eine Textkorrektur
-				bearbeitest du im Reiter <strong>Gebietsdaten</strong> das Feld
-				<strong>Beschreibung (DE)</strong>. Lass ID und Hierarchie unverändert. Danach kannst du
-				deinen
-				<a href="#einreichen">Beitrag prüfen und einreichen</a>.
-			</p>
-			<h3>Gebiete, Felsen und Sektoren: Was gehört wohin?</h3>
-			<p>
-				In dieser Anleitung meint „Klettergebiet“ den Ort, an dem du kletterst. Im Editor heißt die
-				Eintragsart dafür <strong>Fels</strong> – auch wenn sie mehrere Felsen umfasst. Ein
-				<strong>Übergeordnetes Gebiet</strong> fasst mehrere solcher Klettergebiete räumlich
-				zusammen. Ein <strong>Sektor</strong> unterteilt ein Klettergebiet in einzelne Wandbereiche. Die
-				Routen und ihre Topos ordnest du dem passenden Fels oder Sektor zu.
-			</p>
-			<p>
-				Die Reihenfolge ist: <strong>Übergeordnetes Gebiet → Fels → Sektor</strong>. Zum Beispiel
-				ist das <strong>Dachstein-Gebirge</strong> das übergeordnete Gebiet und die
-				<strong>Bischofsmütze</strong> ein Fels darin. Beim <strong>Roten Ofen</strong> sind
-				<strong>Hauptsektor</strong> und <strong>Südwestpfeiler</strong> zwei Sektoren desselben Felses.
-			</p>
-			<h3>Den neuen Eintrag erstellen</h3>
-			<ol>
+		<!-- Chapter 01 -->
+		<section id="gebiete" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">01 · Gebiete &amp; Sektoren</p>
+				<h2>Gebiet ergänzen oder neu anlegen</h2>
+				<p class="chapter-intro">
+					Im <strong>Karteneditor</strong> pflegst du Name, Lage, Beschreibung, Fotos und Sektoren.
+					Für eine schnelle Textkorrektur öffnest du einfach das bestehende Gebiet, passt
+					<strong>Beschreibung (DE)</strong> an und reichst direkt ein.
+				</p>
+			</div>
+
+			<ol class="step-list">
 				<li>
-					Öffne <a href="{studio}/crags/select" target="_blank" rel="noreferrer">Gebiets-Studio</a>
-					und suche zuerst nach dem Gebiet. Öffne einen vorhandenen Eintrag zum Ergänzen. Fehlt das Gebiet,
-					wähle <strong>Neuer Fels</strong>.
+					Öffne den
+					<a href="{studio}/crags/select" target="_blank" rel="noreferrer">Karteneditor ↗</a>
+					und suche nach dem Gebiet – oder starte über
+					<a href="{studio}/crags/editor" target="_blank" rel="noreferrer">Neues Gebiet ↗</a>, falls
+					es noch fehlt.
 				</li>
 				<li>
-					Trage im Reiter <strong>Gebietsdaten</strong> den Namen im Feld <strong>Name</strong> ein.
-					Für ein Klettergebiet wählst du unter <strong>Eintragsart</strong> den Wert
-					<strong>Fels</strong>. Ein einzelner Sektor erhält
-					<strong>Sektor</strong>; Länder, Regionen und übergeordnete Gebiete werden als
-					<strong>Land</strong>, <strong>Region</strong> beziehungsweise
-					<strong>Übergeordnetes Gebiet</strong> eingeordnet.
+					Trage <strong>Name</strong>, <strong>Eintragsart</strong> (in der Regel
+					<strong>Fels</strong>) und <strong>Kletterarten</strong> ein. Die Kennung (ID) wird
+					automatisch erzeugt; unter <strong>Speicherort</strong> schlägt dir das Studio den passenden
+					Ordner anhand der Position vor.
 				</li>
 				<li>
-					Öffne <strong>Hierarchie bearbeiten</strong>. Wähle in
-					<strong>Einordnung in die Hierarchie</strong>
-					den übergeordneten Ordner oder trage den Pfad unter <strong>Übergeordneter Ordner</strong>
-					ein. Bestätige mit <strong>Fertig</strong>. Die Bischofsmütze liegt beispielsweise unter
-					<strong>europe → austria → salzburg → dachstein-gebirge</strong>. Die Vorschau
-					<strong>Vollständiger Zielpfad</strong> zeigt den vollständigen Zielpfad.
-				</li>
-				<li>
-					Prüfe die <strong>ID</strong>: Sie ist die Kennung im Pfad, etwa
-					<strong>bischofsmuetze</strong>. Verwende für neue Einträge eine eindeutige Kennung. Bei
-					einem bestehenden Gebiet musst du die ID für eine normale Textkorrektur nicht ändern.
-				</li>
-				<li>
-					Ergänze unter <strong>Kletterarten</strong> die Kletterarten. Beschreibe das Gebiet in
-					<strong>Beschreibung (DE)</strong>, bei Bedarf auch in <strong>Beschreibung (EN)</strong>:
-					Charakter der Kletterei, Anreise, Zustieg und bekannte Besonderheiten. Bekannte Angaben zu
-					Felsart, Absicherung und Ausrüstung kommen unter <strong>Felsart</strong>,
-					<strong>Absicherung</strong>
-					und <strong>Ausrüstung</strong>. Eigene Übersichtsbilder ergänzt du unter
+					Ergänze <strong>Beschreibung (DE)</strong>, <strong>Felsart</strong>,
+					<strong>Absicherung</strong> und eigene Übersichtsfotos unter
 					<strong>Bilder → + Hinzufügen</strong>.
 				</li>
+				<li>
+					Lege unter <strong>Lage bearbeiten</strong> per Klick einen <strong>Punkt</strong> oder
+					eine <strong>Fläche</strong> auf der Karte fest (oder gib Koordinaten direkt ein).
+				</li>
+				<li>
+					Unterteile größere Gebiete im Reiter <strong>Sektoren</strong> in einzelne Wandbereiche
+					und springe von jeder Sektorkarte direkt über <strong>2D-Topo</strong> in den Topo-Editor.
+				</li>
 			</ol>
-			{@render screenshot(
-				'07-gebiet',
-				'Bischofsmütze im Gebiets-Studio mit Gebietsdaten, Gebietsname, Art, Kletterarten und Beschreibungen',
-				'Die Gebietsdaten der Bischofsmütze im Gebiets-Studio. Die Anleitung verwendet die deutschen Bezeichnungen der Oberfläche.'
-			)}
-			<h3>Lage auf der Karte festlegen</h3>
-			<p>
-				Wähle <strong>Lage bearbeiten</strong>. Mit <strong>Punkt</strong> setzt du eine einzelne
-				Gebietsposition, mit <strong>Fläche</strong> eine flächige Begrenzung. Verschiebe die Karte
-				an die gewünschte Stelle und nutze <strong>Zum Kartenmittelpunkt verschieben</strong>, um
-				die Geometrie dorthin zu verschieben. Alternativ trägst du <strong>Längengrad</strong> und
-				<strong>Breitengrad</strong> ein. Bei einer Fläche kannst du anschließend ihre Eckpunkte auf der
-				Karte an den tatsächlichen Gebietsrand anpassen.
-			</p>
-			{@render screenshot(
-				'08-geometrie',
-				'Lage bearbeiten für die Bischofsmütze mit Punkt, Fläche und den Koordinatenfeldern',
-				'Prüfe die Position unabhängig von der Ordnerzuordnung. Punkt und Fläche bestimmen, wie das Gebiet auf der Karte erscheint.'
-			)}
-			<h3>Sektoren anlegen</h3>
-			<p>
-				Für Sektoren öffnest du <strong>Untereinträge</strong> und klickst auf das Plus
-				<strong>Untereintrag hinzufügen</strong>. Wähle den neuen Eintrag aus und ergänze seine
-				Metadaten, die Art <strong>Sektor</strong> und seine Lage. Beim Roten Ofen gehören zum
-				Beispiel der
-				<strong>Hauptsektor</strong> und der <strong>Südwestpfeiler</strong> zum gemeinsamen Klettergebiet.
-				Lege das spätere Topo bei dem Eintrag an, dessen Wandbereich es zeigt.
-			</p>
+
+			<details class="deep-dive">
+				<summary>Gebiet, Fels und Sektor: Was gehört wohin?</summary>
+				<p>
+					Die Hierarchie lautet <strong>Übergeordnetes Gebiet → Fels → Sektor</strong>. Ein
+					Klettergebiet heißt im Editor <strong>Fels</strong> (auch wenn es mehrere Wände umfasst).
+					Beispiel: <strong>Dachstein-Gebirge</strong> ist das übergeordnete Gebiet,
+					<strong>Bischofsmütze</strong> der Fels; am <strong>Roten Ofen</strong> sind
+					<strong>Hauptsektor</strong> und <strong>Südwestpfeiler</strong> Sektoren desselben Felses.
+					Ordne Topos immer dem passenden Fels oder Sektor zu.
+				</p>
+			</details>
+
+			<div class="shot-grid">
+				{@render screenshot(
+					'07-gebiet',
+					'Bischofsmütze im Karteneditor mit Gebietsdaten, Art, Kletterarten und Beschreibungen',
+					'Gebietsdaten der Bischofsmütze im Karteneditor.'
+				)}
+				{@render screenshot(
+					'08-geometrie',
+					'Lage bearbeiten für die Bischofsmütze mit Punkt, Fläche und Koordinatenfeldern',
+					'Punkt oder Fläche bestimmen, wie das Gebiet auf der Karte erscheint.'
+				)}
+			</div>
 		</section>
 
-		<section id="zugang">
-			<p class="eyebrow">02 · Anreise und Zustieg ergänzen</p>
-			<h2>Wie kommt man hin? Zustieg, Hütten und öffentliche Verkehrsmittel</h2>
+		<!-- Chapter 02 -->
+		<section id="zugang" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">02 · Anreise &amp; Öffis</p>
+				<h2>Zustieg, Parkplätze, Hütten und öffentliche Verkehrsmittel</h2>
+				<p class="chapter-intro">
+					Gute Anreiseinfos sparen Zeit vor Ort und helfen bei der klimafreundlichen Anfahrt. Setze
+					relevante Punkte direkt auf der Karte im <strong>Karteneditor</strong> und beschreibe Gehzeiten,
+					Abzweigungen oder saisonale Sperren.
+				</p>
+			</div>
+
+			<div class="mini-cards">
+				<div class="mini-card">
+					<h3><i class="fa-solid fa-square-parking" aria-hidden="true"></i> Parkplätze</h3>
+					<p>
+						Mit <strong>Parkplatz</strong> den Ausgangspunkt setzen und Parkmöglichkeiten, Gebühren oder
+						Einschränkungen ergänzen.
+					</p>
+				</div>
+				<div class="mini-card">
+					<h3><i class="fa-solid fa-house-chimney" aria-hidden="true"></i> Hütten</h3>
+					<p>
+						Mit <strong>Hütte</strong> relevante Stützpunkte markieren – z. B. die Hofpürgelhütte als
+						Ausgangspunkt zur Bischofsmütze.
+					</p>
+				</div>
+				<div class="mini-card">
+					<h3><i class="fa-solid fa-train-subway" aria-hidden="true"></i> Öffis</h3>
+					<p>
+						Mit <strong>Haltestelle</strong> Bus- oder Bahnhaltestellen samt Namen, Verbindung zum Zustieg
+						und saisonalen Hinweisen eintragen.
+					</p>
+				</div>
+			</div>
+
 			<p>
-				Öffne das Klettergebiet im <strong>Gebiets-Studio</strong> und ergänze die Orientierung vor
-				Ort. Beschreibe in
-				<strong>Beschreibung (DE)</strong> den Ausgangspunkt, den Zustieg und den Abstieg sowie bekannte
-				Zugangsregelungen, Sperren oder saisonale Einschränkungen. Ergänze bekannte Gehzeiten und markante
-				Abzweigungen, damit der Weg zum richtigen Wandbereich nachvollziehbar ist.
-			</p>
-			<ul>
-				<li>
-					<strong>Parkplätze:</strong> Setze mit <strong>Parkplatz</strong> den passenden Ausgangspunkt
-					auf die Karte und beschreibe bekannte Parkmöglichkeiten und Einschränkungen.
-				</li>
-				<li>
-					<strong>Hütten:</strong> Trage mit <strong>Hütte</strong> relevante Hütten ein. Beschreibe ihre
-					Rolle als Ausgangspunkt oder Stützpunkt. An der Bischofsmütze ist etwa die Hofpürgelhütte ein
-					Ausgangspunkt für den Zustieg.
-				</li>
-				<li>
-					<strong>Öffentliche Verkehrsmittel:</strong> Setze mit <strong>Haltestelle</strong>
-					die geeignete Bus- oder Bahnhaltestelle. Ergänze den Haltestellennamen, die Verbindung zum Zustieg
-					und, soweit bekannt, Hinweise zum saisonalen Betrieb. Für Fahrpläne verlinkst du am besten die
-					zuständigen Verkehrsunternehmen.
-				</li>
-			</ul>
-			<p>
-				Im Reiter <strong>Verzeichnis</strong> kannst du die gesetzten Punkte benennen und
+				Im Reiter <strong>Anreise &amp; Wege</strong> kannst du alle gesetzten Punkte benennen und
 				bearbeiten. Zustiegs- und Abstiegswege zeichnest oder importierst du über
-				<strong>Wege</strong>. Wie du ihre Punkte korrigierst und GPX-Aufzeichnungen aufräumst,
-				erklärt das
-				<a href="#gpx">GPX-Kapitel</a>.
+				<strong>Wege</strong> (Details im <a href="#gpx">GPX-Kapitel</a>).
 			</p>
+
 			{@render screenshot(
 				'10-anreise',
-				'Bischofsmütze im Gebiets-Studio mit dem Verzeichnis für Haltestellen, Parkplätze, Hütten und Zustiegswege',
-				'Im Verzeichnis benennst und bearbeitest du Haltestellen, Parkplätze, Hütten und Zustiegswege. Die Werkzeuge oben setzen neue Anreisepunkte auf die Karte.'
+				'Bischofsmütze im Karteneditor mit Haltestellen, Parkplätzen, Hütten und Zustiegswegen',
+				'Alle Anreisepunkte und Wege werden zentral im Reiter Anreise & Wege verwaltet.'
 			)}
 		</section>
 
-		<section id="sportklettern">
-			<p class="eyebrow">03 · 2D-Topos fürs Sportklettern</p>
-			<h2>Vom Wandfoto zur Sportkletterroute</h2>
-			<p>
-				Für ein 2D-Topo trägst du Routennamen und Angaben bei, die du aus eigener Erfahrung
-				beitragen kannst. Als Hintergrund kannst du ein eigenes Wandfoto oder eine Skizze verwenden.
-				Verwende eigene Bilder und Texte oder solche, für deren Veröffentlichung du die Erlaubnis
-				hast. Ein Hintergrundbild ist optional: Mit <strong>Umriss</strong> kannst du Felskonturen selbst
-				zeichnen.
-			</p>
-			<h3>Das 2D Studio für dein Klettergebiet oder deinen Sektor öffnen</h3>
-			<p>Wähle den passenden Einstieg:</p>
-			<ul>
-				<li>
-					<strong>Ein neues Topo anlegen:</strong> Wechsle im Gebietsentwurf über das
-					<strong>Dreipunktmenü oben rechts</strong> zum <strong>2D Studio</strong>. Der Entwurf
-					bleibt beim Wechsel erhalten. Prüfe, ob das Topo dem richtigen Klettergebiet oder Sektor
-					zugeordnet ist.
-				</li>
-				<li>
-					<strong>Ein bestehendes Topo bearbeiten:</strong> Öffne die
-					<a href="{studio}/topos/2d/select" target="_blank" rel="noreferrer">2D-Studio-Auswahl</a>.
-					Suche für das Beispiel nach <strong>Roter Ofen → Hauptsektor</strong>.
-				</li>
-			</ul>
-			<p>
-				Im geöffneten Topo ergänzt du im Reiter <strong>Info</strong> Autor, Beschreibung und
-				Wandausrichtung. Wenn du ein Hintergrundbild verwenden möchtest, lädst du es unter
-				<strong>Hintergrundbild laden → Datei auswählen</strong> hoch.
-			</p>
-			<div class="example-links">
-				<a href="{studio}/topos/2d/editor/{ofen}" target="_blank" rel="noreferrer"
-					>Roter Ofen im 2D Studio ↗</a
-				>
-				<a href="{studio}/topos/2d/editor/{bischof}" target="_blank" rel="noreferrer"
-					>Bischofsmütze im 2D Studio ↗</a
-				>
+		<!-- Chapter 03 -->
+		<section id="sportklettern" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">03 · 2D-Topo</p>
+				<h2>Vom Wandfoto zur Sportkletterroute</h2>
+				<p class="chapter-intro">
+					Lade ein eigenes Wandfoto hoch (oder zeichne Felskonturen mit <strong>Umriss</strong>) und
+					setze Routen, Fixpunkte, eigene Symbole und Hinweise direkt auf der Wand. Verwende nur
+					Bilder und Texte, für deren Veröffentlichung du die Rechte besitzt.
+				</p>
 			</div>
-			<h3>Routen zeichnen und beschreiben</h3>
-			<p>
-				Am <strong>Roten Ofen, Hauptsektor</strong> siehst du, wie einzelne Sportkletterrouten
-				nebeneinander erfasst werden. Im Screenshot ist unter anderem <strong>Zwergeneck</strong> mit
-				seiner Schwierigkeit zu sehen.
-			</p>
-			<ol>
+
+			<ol class="step-list">
 				<li>
-					Wähle oben das Werkzeug <strong>Route</strong>. Klicke vom Einstieg aus nacheinander die
-					Punkte des Routenverlaufs bis zum Umlenker an. Setze zusätzliche Punkte dort, wo sich die
-					Richtung ändert.
+					Öffne ein bestehendes Topo über die
+					<a href="{studio}/topos/2d/select" target="_blank" rel="noreferrer">2D-Studio-Auswahl ↗</a
+					>
+					oder wechsle aus einem offenen Gebietsentwurf über den Umschalter oben (<strong
+						>Karteneditor | Topo | 3D Topo</strong
+					>) direkt ins 2D-Topo.
 				</li>
 				<li>
-					Schließe die Linie mit <strong>Abschließen</strong> (Häkchen in der Werkzeugleiste) ab. Für
-					die nächste Route beginnst du einen neuen Verlauf.
+					Lade im Reiter <strong>Info</strong> ein Hintergrundbild hoch (mit optionalem Zuschneiden &amp;
+					Kontrast) und ergänze Autor, Beschreibung und Wandausrichtung.
 				</li>
 				<li>
-					Öffne rechts <strong>Routen</strong> und wähle die Route aus. Ergänze
-					<strong>Name</strong>, die Art <strong>Sportklettern</strong>, den <strong>Grad</strong>
-					mit passender Bewertungsskala sowie bekannte Angaben zu <strong>Länge</strong> und
-					<strong>Absicherung</strong>.
+					Wähle <strong>Route</strong>, klicke den Verlauf vom Einstieg bis zum Umlenker und
+					schließe die Linie per Doppelklick, <strong>Enter</strong> oder
+					<strong>Abschließen</strong> ab.
 				</li>
 				<li>
-					Ergänze in der Beschreibung Besonderheiten zur Kletterei oder Absicherung. Mit <strong
-						>Auswählen</strong
-					> kannst du bestehende Linien markieren und ihre Punkte korrigieren. Fehler lassen sich über
-					den Rückgängig-Pfeil oben beheben.
+					Ergänze rechts unter <strong>Routen</strong> den <strong>Namen</strong>, die Art
+					<strong>Sportklettern</strong>, den <strong>Grad</strong> samt Skala sowie bekannte Angaben
+					zu Länge und Absicherung. Lass unbekannte Werte einfach leer.
+				</li>
+				<li>
+					Setze bekannte Haken, Umlenker oder eigene Symbole über <strong>Fixpunkte</strong>,
+					Felskonturen über <strong>Umriss</strong> und optionale Detailbilder über die
+					<strong>Ebenen</strong>. Mit <strong>Vorschau</strong> und <strong>PDF</strong> prüfst du das
+					fertige Führerblatt direkt.
 				</li>
 			</ol>
+
 			{@render screenshot(
 				'03-sportklettern',
-				'Roter Ofen, Hauptsektor, im Felsstudio mit Sportkletterrouten und den Eingabefeldern für Zwergeneck',
-				'Sportklettern am Roten Ofen: Jede Route hat einen eigenen Verlauf und eigene Angaben zu Schwierigkeit, Länge und Absicherung.'
+				'Roter Ofen, Hauptsektor, im Felsstudio mit Sportkletterrouten und Eingabefeldern für Zwergeneck',
+				'Sportklettern am Roten Ofen: Jede Route hat einen eigenen Verlauf, Grad, Länge und Beschreibung.'
 			)}
-			<aside>
-				Prüfe vorbelegte Werte und ergänze nur Angaben, die du kennst. Eine angezeigte 0 bei der
-				Länge ist keine gemessene Routenlänge. Aus einer gezeichneten Linie allein lässt sich die
-				reale Länge nicht zuverlässig ableiten.
-			</aside>
-			<p>
-				Mit <strong>Fixpunkte</strong> ergänzt du bekannte Haken und Umlenker. Im gleichnamigen
-				Reiter bearbeitest du die gesetzten Symbole. Mit <strong>Text</strong> und
-				<strong>Umriss</strong> ergänzt du Orientierungspunkte und Felskonturen.
-			</p>
 		</section>
 
-		<section id="alpinklettern">
-			<p class="eyebrow">04 · Mehrseillängen an der Bischofsmütze</p>
-			<h2>Eine Tour, mehrere Seillängen</h2>
-			<p>
-				Der <strong>Normalweg an der Bischofsmütze</strong> zeigt den Aufbau einer alpinen
-				Klettertour: eine gemeinsame Route mit mehreren einzeln bearbeitbaren Seillängen. Für diese
-				Art von Topo verwendest du <strong>Mehrseillänge</strong>.
-			</p>
-			<p>
-				Öffne zuerst das <strong>2D Studio</strong> für dein Klettergebiet oder deinen Sektor. Aus
-				einem Gebietsentwurf wechselst du über das <strong>Dreipunktmenü oben rechts</strong>
-				dorthin. Zum Beispiel kannst du die
-				<a href="{studio}/topos/2d/editor/{bischof}" target="_blank" rel="noreferrer"
-					>Bischofsmütze im 2D Studio</a
-				> öffnen. Prüfe vor dem Zeichnen, ob das richtige Klettergebiet oder der richtige Sektor ausgewählt
-				ist.
-			</p>
-			<ol>
+		<!-- Chapter 04 -->
+		<section id="alpinklettern" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">04 · Mehrseillängen</p>
+				<h2>Eine Tour, mehrere Seillängen</h2>
+				<p class="chapter-intro">
+					Für alpine Touren wie den <strong>Normalweg an der Bischofsmütze</strong> bündelt das
+					Werkzeug <strong>Mehrseillänge</strong> alle einzelnen Seillängen, Stände und Varianten in einer
+					gemeinsamen Route.
+				</p>
+			</div>
+
+			<ol class="step-list">
 				<li>
-					Wähle das Werkzeug <strong>Mehrseillänge</strong> und zeichne die erste Seillänge vom
-					Einstieg bis zum ersten Stand. Schließe sie mit <strong>Abschließen</strong> ab.
+					Wähle <strong>Mehrseillänge</strong>, zeichne die erste Seillänge vom Einstieg bis zum
+					ersten Stand und bestätige mit <strong>Abschließen</strong>.
 				</li>
 				<li>
-					Zeichne anschließend die nächste Seillänge vom vorherigen Stand bis zum nächsten Stand und
-					bestätige wieder mit <strong>Abschließen</strong>. Der Editor setzt die Tour mit einer
-					weiteren Seillänge fort. Wechsle nach der letzten Länge zu <strong>Auswählen</strong>.
+					Zeichne jede weitere Seillänge vom vorherigen bis zum nächsten Stand. Nach der letzten
+					Länge wechselst du zu <strong>Auswählen</strong>.
 				</li>
 				<li>
-					Im Reiter <strong>Routen</strong> findest du die Tour mit der Art
-					<strong>Mehrseillänge</strong>. Gib den Tourennamen ein und ergänze für
-					<em>jede Seillänge</em> Schwierigkeit, Länge und bekannte Angaben zur Absicherung.
+					Vergib im Reiter <strong>Routen</strong> den Tourennamen und trage für
+					<em>jede Seillänge</em> Schwierigkeit, Länge und Absicherung ein. Weitere Längen oder
+					<strong>Varianten</strong> ergänzt du direkt in der Routenansicht.
 				</li>
 				<li>
-					Eine bestehende Tour ergänzt du unter <strong>Seillängen → + Hinzufügen</strong>. Über das
-					Stiftsymbol an einer Seillänge kannst du deren Verlauf bearbeiten. Unter
-					<strong>Varianten</strong> lassen sich abweichende Linien ergänzen.
+					Setze bekannte Standplätze, Haken oder Geländemerkmale über <strong>Fixpunkte</strong> und prüfe,
+					ob Standplätze sauber mit den Seillängenenden zusammenpassen.
 				</li>
 			</ol>
-			{@render screenshot(
-				'04-mehrseillaengen',
-				'Normalweg an der Bischofsmütze mit der Liste seiner Seillängen und Eingabefeldern für Grad und Länge',
-				'Bischofsmütze: Der Normalweg wird als zusammenhängende Tour mit acht Seillängen bearbeitet. Schwierigkeit und Länge werden je Seillänge eingetragen.'
-			)}
-			<p>
-				Beschreibe auch Zustieg, Einstieg, Abstieg, Rückzugsmöglichkeiten und benötigtes Material.
-				Gebietsangaben und Wege ergänzt du im Gebiets-Studio. Verwende für alpine Klettertouren mit
-				Seillängen die Art <strong>Mehrseillänge</strong>; die separate Art
-				<strong>Hochtour</strong> ist für einen anderen Tourentyp gedacht.
-			</p>
-			<h3>Standplätze, Haken und Orientierung ergänzen</h3>
-			<p>
-				Mit <strong>Fixpunkte</strong> wählst du das passende Symbol und setzt es an die richtige Stelle
-				im Topo – etwa für Bohrhaken, Standplätze oder Umlenker. Im gleichnamigen Reiter rechts kannst
-				du die gesetzten Punkte bearbeiten. Verwende nur Symbole für Sicherungspunkte, die du tatsächlich
-				kennst.
-			</p>
-			<p>
-				Mit <strong>Umriss</strong> zeichnest du Felskonturen, mit <strong>Symbol</strong> weitere
-				Geländemerkmale und mit <strong>Text</strong> Hinweise wie Gipfel, Scharte oder markante Bänder.
-				Beschrifte sparsam, damit Routenlinien und Seillängen lesbar bleiben.
-			</p>
-			{@render screenshot(
-				'05-fixpunkte',
-				'Fixpunkte des Bischofsmütze-Topos im Felsstudio mit Symbolen für die Sicherungspunkte',
-				'Fixpunkte und Geländeformen machen das Bischofsmütze-Topo nachvollziehbar. Prüfe besonders, ob Standplätze und Seillängenenden zusammenpassen.'
-			)}
+
+			<div class="shot-grid">
+				{@render screenshot(
+					'04-mehrseillaengen',
+					'Normalweg an der Bischofsmütze mit Liste seiner Seillängen und Eingabefeldern für Grad und Länge',
+					'Zusammenhängende Mehrseillängentour mit einzeln gepflegten Seillängen.'
+				)}
+				{@render screenshot(
+					'05-fixpunkte',
+					'Fixpunkte des Bischofsmütze-Topos im Felsstudio mit Symbolen für Sicherungspunkte',
+					'Fixpunkte und Geländeformen machen den alpinen Verlauf schnell lesbar.'
+				)}
+			</div>
 		</section>
 
-		<section id="gpx">
-			<p class="eyebrow">05 · GPX und Wege bearbeiten</p>
-			<h2>Zustieg, Tourenweg und Abstieg auf der Karte</h2>
-			<p>
-				Eine Linie im 2D-Topo beschreibt den Verlauf an der Wand. Ein GPX-Weg enthält dagegen
-				geografische Koordinaten für die Karte. Beides bearbeitest du getrennt: Topolinien im <strong
-					>2D Studio</strong
-				>, GPX-Wege im <strong>Gebiets-Studio</strong>. Als Beispiel dient hier der vorhandene
-				<strong>Zustieg von der Hofpürgelhütte zur Bischofsmütze</strong>.
-			</p>
-			<h3>Einen Weg importieren, zeichnen oder öffnen</h3>
-			<p>
-				Öffne das passende Gebiet im <strong>Gebiets-Studio</strong> oder wechsle aus deinem Topoentwurf
-				über das Dreipunktmenü dorthin. Wähle dann den passenden Einstieg:
-			</p>
-			<ul>
+		<!-- Chapter 05 -->
+		<section id="gpx" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">05 · GPX &amp; Wege</p>
+				<h2>Zustieg, Tourenweg und Abstieg auf der Karte</h2>
+				<p class="chapter-intro">
+					Wandlinien gehören ins <strong>2D Studio</strong>, geografische Wege auf der Karte in den
+					<strong>Karteneditor</strong>. Dort importierst du GPX-Tracks, zeichnest Wege entlang von
+					Pfaden und weist sie dem Gebiet oder einzelnen Touren zu.
+				</p>
+			</div>
+
+			<ol class="step-list">
 				<li>
-					<strong>Eine GPX-Datei importieren:</strong> Wähle oben <strong>Wege</strong>. Öffne links
-					<strong>Wegwerkzeuge → GPX importieren</strong>
-					und wähle deine GPX-Datei. Enthält sie mehrere getrennte Abschnitte, wählst du den gewünschten
-					Abschnitt und bestätigst mit <strong>Abschnitt importieren</strong>. Getrennte Abschnitte
-					werden nicht automatisch miteinander verbunden.
+					Öffne im <strong>Karteneditor</strong> das Werkzeug <strong>Wege</strong> und importiere
+					eine GPX-Datei unter <strong>Wegwerkzeuge → GPX importieren</strong> – oder zeichne mit
+					<strong>Track verlängern</strong> (<em>Wegen folgen</em> oder <em>Gerade Linien</em>).
 				</li>
 				<li>
-					<strong>Einen neuen Weg zeichnen:</strong> Wähle oben <strong>Wege</strong> und nutze
-					<strong>Track verlängern</strong>. <strong>Wegen folgen</strong> sucht zwischen
-					angeklickten Zielen einen Verlauf auf Fußwegen; <strong>Gerade Linien</strong>
-					verbindet deine Punkte direkt. Prüfe bei beiden Varianten den Verlauf auf der Karte.
+					Verschiebe einzelne Punkte per Drag-and-Drop, füge über Mittelpunkte neue Stützpunkte ein
+					oder kürze überflüssige Enden mit <strong>Vor / Nach Punkt kürzen</strong>.
 				</li>
 				<li>
-					<strong>Einen vorhandenen Weg bearbeiten:</strong> Öffne im Reiter
-					<strong>Verzeichnis</strong> beim gewünschten Zustieg das Stiftsymbol
-					<strong>Zustiegsweg bearbeiten</strong>. Routenpfade öffnest du dort mit
-					<strong>Weg bearbeiten</strong>.
+					Übernimm den fertigen Track mit <strong>Bearbeitung abschließen</strong> (oder reiche
+					direkt ein – offene Wegbearbeitungen werden automatisch übernommen) und weise bei Bedarf
+					die Rolle <strong>Zustieg</strong>, <strong>Hauptverlauf</strong>,
+					<strong>Abstieg</strong> oder <strong>Variante</strong> zu.
 				</li>
-			</ul>
-			<p>
-				Für alle drei Einstiege gilt: Mit <strong>Gesamten Weg anzeigen</strong> passt du den Kartenausschnitt
-				an. A markiert den Anfang, B das Ende des Wegs. Anschließend kannst du den Verlauf mit den folgenden
-				Werkzeugen korrigieren.
-			</p>
+			</ol>
+
+			<details class="deep-dive">
+				<summary>Tipps zu GPS-Drift &amp; „Vereinfachen“</summary>
+				<p>
+					Unter <strong>Wegwerkzeuge → Bereinigen</strong> entfernt
+					<strong>GPS-Drift bereinigen</strong> dichte Punktknäuel aus Pausen. Mit
+					<strong>Vereinfachen</strong> reduzierst du unnötig viele Zwischenpunkte über eine
+					<strong>Vereinfachungstoleranz (m)</strong>: Am Bischofsmütze-Zustieg schrumpft der Track
+					von 166 Punkten bei 5 m Toleranz auf 65 Punkte, bei 10 m auf 33 Punkte. Mit
+					<strong>Rückgängig</strong> kannst du Toleranzen risikolos vergleichen.
+				</p>
+			</details>
+
 			{@render screenshot(
 				'09-gpx-bearbeiten',
-				'GPX-Zustieg von der Hofpürgelhütte zur Bischofsmütze im Gebiets-Studio mit Wegwerkzeugen und Punktbearbeitung',
-				'Der aus den vorhandenen Wegdaten importierte Zustieg im echten GPX-Editor. Die Bearbeitung bleibt bis zum Abschließen ein Arbeitsstand.'
+				'GPX-Zustieg von der Hofpürgelhütte zur Bischofsmütze im Karteneditor mit Wegwerkzeugen',
+				'GPX-Import und Punktbearbeitung am Zustieg von der Hofpürgelhütte zur Bischofsmütze.'
 			)}
-			<h3>Punkte korrigieren und den Track aufräumen</h3>
-			<ul>
-				<li>
-					<strong>Punkte bearbeiten:</strong> Klicke einen Punkt an und ziehe ihn an die richtige
-					Stelle. Ziehe einen Mittelpunkt zwischen zwei Punkten, um einen weiteren Punkt einzufügen.
-					Über <strong>Ausgewählte Punkte löschen</strong> entfernst du Fehlpunkte; mindestens zwei Punkte
-					müssen erhalten bleiben.
-				</li>
-				<li>
-					<strong>Mehrere Punkte auswählen:</strong> Strg/Cmd ergänzt Punkte zur Auswahl, Umschalt
-					wählt einen Streckenabschnitt. Alternativ verwendest du <strong>Punktauswahl</strong> mit Mehrfach-,
-					Strecken- oder Rechteckauswahl.
-				</li>
-				<li>
-					<strong>Kürzen:</strong> Wähle einen Grenzpunkt und nutze
-					<strong>Vor Punkt kürzen</strong>
-					oder <strong>Nach Punkt kürzen</strong>. Prüfe die Vorschau und bestätige die Kürzung mit
-					dem Häkchen in der Werkzeugleiste.
-				</li>
-				<li>
-					<strong>Wegwerkzeuge:</strong> Mit <strong>Gesamten Weg umkehren</strong> tauschst du
-					Anfang und Ende. <strong>Weg teilen</strong> zerlegt den Track an der gewählten Stelle;
-					prüfe und bestätige die Vorschau. Zum Verbinden vorhandener Tracks wählst du
-					<strong>Tracks verbinden</strong>, klickst den zweiten Track an und prüfst die geplante
-					Verbindung, bevor du sie übernimmst.
-				</li>
-				<li>
-					<strong>GPS-Drift bereinigen:</strong> Unter <strong>Wegwerkzeuge → Bereinigen</strong>
-					<strong>GPS-Drift bereinigen · gesamter Weg</strong> reduziert dichte Punktgruppen, etwa durch
-					eine Pause bei laufender Aufzeichnung. Prüfe danach, ob Kurven und Abzweigungen noch stimmen.
-					Rückgängig und Wiederholen helfen beim Vergleichen.
-				</li>
-			</ul>
-			<h3>Was macht „Vereinfachen“?</h3>
-			<p>
-				Eine GPX-Aufzeichnung kann auf einem fast geraden Weg sehr viele Punkte enthalten.
-				<strong>Vereinfachen</strong> entfernt Zwischenpunkte und beschreibt den Verlauf mit weniger
-				Punkten. Anfang und Ende des Wegs bleiben erhalten. Die
-				<strong>Vereinfachungstoleranz (m)</strong> steuert, wie stark die Linie vereinfacht wird: Eine
-				kleine Toleranz erhält mehr Details; eine größere entfernt mehr Punkte und kann Kurven und Kehren
-				stärker abkürzen.
-			</p>
-			<ol>
-				<li>
-					Öffne <strong>Wegwerkzeuge → Bereinigen</strong> und trage die gewünschte
-					<strong>Vereinfachungstoleranz (m)</strong> ein.
-				</li>
-				<li>
-					Wähle <strong>Gesamten Weg vereinfachen</strong> für den vollständigen Track oder markiere
-					zuerst einen Abschnitt und verwende <strong>Ausgewählte Bereiche vereinfachen</strong>.
-					Bei der zweiten Variante bleiben die Punkte außerhalb der ausgewählten Bereiche erhalten.
-				</li>
-				<li>
-					Prüfe die neue Linie und die angezeigte Punktzahl. Mit <strong>Rückgängig</strong>
-					stellst du den vorherigen Verlauf wieder her und kannst eine kleinere Toleranz ausprobieren.
-					Übernimm das Ergebnis anschließend mit <strong>Bearbeitung abschließen</strong>.
-				</li>
-			</ol>
-			<aside>
-				<strong>Beispiel Bischofsmütze:</strong> Der hier verwendete Zustieg von der Hofpürgelhütte hat
-				166 Punkte. Die Vereinfachung des gesamten Wegs ergibt mit 5 m Toleranz 65 Punkte, mit 10 m 33
-				Punkte und mit 20 m 15 Punkte. Das sind Ergebnisse dieses Beispieltracks; bei anderen Aufzeichnungen
-				fällt die Reduktion anders aus.
-			</aside>
-			<h3>Übernehmen und der Tour zuordnen</h3>
-			<p>
-				Bestätige offene Vorschauen und klicke auf <strong>Bearbeitung abschließen</strong> in der
-				Werkzeugleiste. Erst damit übernimmst du die Wegbearbeitung in deinen Entwurf. Mit
-				<strong>Änderungen verwerfen</strong>
-				verwirfst du die laufende Bearbeitung. Benenne den übernommenen Zustieg im
-				<strong>Verzeichnis</strong>, damit sein Ausgangspunkt erkennbar ist.
-			</p>
-			<p>
-				Für einen Weg, der zu einer bestimmten Tour gehört, öffnest du unter <strong
-					>Untereinträge</strong
-				>
-				die Routendetails. Unter <strong>Wege → Weg hinzufügen</strong> legst du einen Routenpfad an
-				und kannst darin eine GPX-Datei importieren. Einen bestehenden Routenpfad verknüpfst du über
-				<strong>Vorhandenen Weg zuordnen…</strong>; einen vorhandenen Gebietszustieg übernimmst du
-				mit
-				<strong>Zustiegsweg kopieren…</strong>. Wähle die passende Rolle: <strong>Zustieg</strong>
-				für den Zustieg, <strong>Hauptverlauf</strong> für den Hauptverlauf,
-				<strong>Abstieg</strong>
-				für den Abstieg oder <strong>Variante</strong> für eine Variante.
-			</p>
-			<aside>
-				„Bearbeitung abschließen“ übernimmt den Weg in deinen lokalen Entwurf. Zum Einreichen aller
-				Änderungen klickst du anschließend auf <strong>Zur Prüfung einreichen</strong>. Kontrolliere
-				vorher Richtung, Start- und Endpunkt sowie die Zuordnung von Zustieg und Abstieg.
-			</aside>
 		</section>
 
-		<section id="einreichen">
-			<p class="eyebrow">06 · Für jeden Beitrag</p>
-			<h2>Beitrag prüfen und einreichen</h2>
-			<p>
-				Ob Textkorrektur, neue Route oder vollständiges Topo: Prüfe die Punkte, die für deinen
-				Beitrag zutreffen.
-			</p>
+		<!-- Chapter 06 -->
+		<section id="einreichen" class="chapter">
+			<div class="chapter-header">
+				<p class="eyebrow">06 · Prüfen &amp; Einreichen</p>
+				<h2>Beitrag absenden – ganz ohne Konto</h2>
+				<p class="chapter-intro">
+					Wenn deine Änderungen passen, klickst du oben rechts im Studio auf
+					<strong>Prüfen &amp; Einreichen</strong>. Du siehst eine kompakte Zusammenfassung deiner
+					Änderungen und sendest sie mit einem Klick zur Freigabe ab.
+				</p>
+			</div>
+
 			<ul class="checklist">
-				<li>
-					Sind Gebiet und Sektor richtig zugeordnet, ihre Lage geprüft und die Routennamen
-					vollständig?
-				</li>
-				<li>
-					Ist die GPX-Bearbeitung abgeschlossen und sind die Wege mit der richtigen Rolle
-					zugeordnet?
-				</li>
-				<li>Stimmen Verlauf, Bewertungsskala, Schwierigkeiten und bekannte Längen?</li>
-				<li>Sind bei Mehrseillängen die Reihenfolge und die Standplätze nachvollziehbar?</li>
-				<li>Sind Zustieg, Abstieg, Ausrüstung und wichtige Besonderheiten beschrieben?</li>
-				<li>Hast du die Rechte an den verwendeten Bildern und Texten und den Autor angegeben?</li>
+				<li>Gebiet, Sektor und Kartenposition stimmen.</li>
+				<li>Routennamen, Bewertungsskala, Grade und bekannte Längen sind geprüft.</li>
+				<li>Bei Mehrseillängen passen Reihenfolge und Standplätze zusammen.</li>
+				<li>Du hast die Rechte an hochgeladenen Fotos und Texten (Autor optional angeben).</li>
 			</ul>
-			<h3>Speichern, abschließen und einreichen: Was ist der Unterschied?</h3>
-			<ul>
-				<li>
-					<strong>Automatische Speicherung:</strong> Dein Arbeitsstand bleibt lokal im Browser.
-				</li>
-				<li>
-					<strong>Bearbeitung abschließen:</strong> Bei der Wegbearbeitung übernimmst du damit den bearbeiteten
-					Weg in deinen Entwurf.
-				</li>
-				<li>
-					<strong>Zur Prüfung einreichen:</strong> Erst damit übermittelst du deinen Beitrag zur Prüfung
-					und anschließenden Veröffentlichung nach Freigabe.
-				</li>
-			</ul>
-			<p>
-				Klicke oben rechts auf <strong>Zur Prüfung einreichen</strong>. Warte auf die Bestätigung
-				<strong>Zur Prüfung eingereicht.</strong> Damit ist dein Beitrag eingereicht. Er wird anschließend
-				geprüft und nach der Freigabe im Felsverzeichnis veröffentlicht.
-			</p>
+
+			<details class="deep-dive">
+				<summary>Was ist der Unterschied zwischen Entwurf und Einreichen?</summary>
+				<p>
+					<strong>Automatische Speicherung</strong> hält deinen Entwurf lokal im Browser, sodass du
+					jederzeit zwischen <strong>Karteneditor</strong>, <strong>2D-Topo</strong> und
+					<strong>3D-Topo</strong> wechseln oder später weiterarbeiten kannst. Erst
+					<strong>Zur Prüfung einreichen</strong> übermittelt deine Änderungen ans Felsverzeichnis.
+				</p>
+			</details>
 
 			{@render screenshot(
 				'06-einreichen',
-				'Roter Ofen im Felsstudio mit Zur Prüfung einreichen und geöffnetem Dreipunktmenü zum Wechseln der Entwurfseditoren',
-				'Oben rechts reichst du dein Topo ein. Im Dreipunktmenü wechselst du zwischen 2D Studio und Gebiets-Studio, ohne einen neuen Entwurf zu beginnen.'
+				'Roter Ofen im Felsstudio mit dem Dialog Prüfen & Einreichen, betroffenen Dateien und Wechsel zwischen den Editoren',
+				'Über „Zur Prüfung einreichen“ prüfst du alle Änderungen vorab und sendest deinen Entwurf ab – ein Konto ist nicht erforderlich.'
 			)}
 		</section>
 
+		<!-- Warm personal footer CTA -->
 		<footer class="invitation">
-			<p class="eyebrow">Gemeinsam wird die Sammlung besser</p>
-			<h2>Dein erstes Topo? Ich freue mich darauf.</h2>
-			<p>
-				Auch Ergänzungen und Korrekturen helfen. Sag mir gerne, was fehlt, wo du hängen bleibst oder
-				was wir verständlicher machen können.
-			</p>
-			<p><strong>Für jedes eingereichte Topo zahle ich gerne ein Bier!</strong></p>
-			<div class="actions">
-				<a class="studio-link" href="{studio}/crags/select" target="_blank" rel="noreferrer"
-					>Jetzt ein Gebiet suchen und ergänzen ↗</a
+			<div class="invitation-copy">
+				<p class="eyebrow">Gemeinsam wird die Sammlung besser</p>
+				<h2>Dein erstes Topo? Ich freue mich darauf.</h2>
+				<p>
+					Auch kleine Ergänzungen und Korrekturen helfen weiter. Sag gerne Bescheid, was fehlt oder
+					wo du hängen bleibst.
+				</p>
+				<p class="beer-note">
+					<i class="fa-solid fa-beer-mug-empty" aria-hidden="true"></i>
+					<strong>Für jedes eingereichte Topo zahle ich gerne ein Bier!</strong>
+				</p>
+			</div>
+			<div class="invitation-actions">
+				<a class="btn-primary" href="{studio}/crags/select" target="_blank" rel="noreferrer">
+					Jetzt ein Gebiet ergänzen <span aria-hidden="true">↗</span>
+				</a>
+				<a
+					class="btn-secondary"
+					href="mailto:office@vorstieg.eu?subject=Feedback%20zu%20Felsstudio"
 				>
-				<a href="mailto:office@vorstieg.eu?subject=Feedback%20zu%20Felsstudio">Feedback schicken</a>
+					Feedback schicken
+				</a>
 			</div>
 		</footer>
 	</main>
@@ -582,179 +545,592 @@
 <style>
 	.guide {
 		scroll-behavior: smooth;
-		line-height: 1.7;
+		line-height: 1.65;
+		color: #1e293b;
 	}
-	header,
-	.guide-content {
-		width: min(100% - 3rem, 56rem);
+	.shell {
+		width: min(100% - 2.5rem, 62rem);
 		margin-inline: auto;
 	}
-	header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 1rem;
-		padding-block: 1rem;
+
+	/* Sticky Header */
+	.topbar {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		background: rgba(255, 255, 255, 0.94);
+		backdrop-filter: blur(10px);
 		border-bottom: 1px solid #e2e8f0;
 	}
-	a {
+	.topbar-inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+		padding-block: 0.75rem;
+	}
+	.brand {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 700;
+		color: #0f172a;
+		text-decoration: none;
+	}
+	.topbar-actions {
+		display: flex;
+		align-items: center;
+		gap: 0.85rem;
+	}
+	.nav-link {
+		font-size: 0.875rem;
+		font-weight: 600;
+		color: #475569;
+		text-decoration: none;
+	}
+	.nav-link:hover {
+		color: #0f172a;
+	}
+
+	/* Buttons */
+	.btn-primary,
+	.btn-secondary,
+	.btn-card {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.35rem;
+		border-radius: 9999px;
+		font-weight: 650;
+		text-decoration: none;
+		transition:
+			background-color 140ms ease,
+			border-color 140ms ease,
+			color 140ms ease,
+			transform 140ms ease;
+	}
+	.btn-primary {
+		background: #152030;
+		color: #ffffff;
+		padding: 0.625rem 1.2rem;
+		font-size: 0.9375rem;
+	}
+	.btn-primary:hover {
+		background: #2f3948;
+	}
+	.btn-primary.btn-sm {
+		padding: 0.425rem 0.95rem;
+		font-size: 0.8125rem;
+	}
+	.btn-secondary {
+		background: #ffffff;
+		color: #152030;
+		border: 1px solid #cbd5e1;
+		padding: 0.625rem 1.2rem;
+		font-size: 0.9375rem;
+	}
+	.btn-secondary:hover {
+		border-color: #64748b;
+		background: #f8fafc;
+	}
+	.btn-card {
+		background: #152030;
+		color: #ffffff;
+		padding: 0.5rem 0.95rem;
+		font-size: 0.84rem;
+	}
+	.btn-card:hover {
+		background: #2f3948;
+	}
+
+	a:focus-visible,
+	summary:focus-visible {
+		outline: 2px solid #0284c7;
+		outline-offset: 3px;
+	}
+
+	/* Main */
+	.guide-main {
+		padding-block: 2.25rem 3.5rem;
+	}
+
+	/* Hero */
+	.hero {
+		max-width: 44rem;
+		margin-bottom: 1.75rem;
+	}
+	.pill-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-bottom: 0.85rem;
+	}
+	.pill {
+		font-size: 0.75rem;
+		font-weight: 650;
+		letter-spacing: 0.01em;
+		color: #334155;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 9999px;
+		padding: 0.2rem 0.65rem;
+	}
+	h1 {
+		font-size: clamp(1.75rem, 4vw, 2.4rem);
+		line-height: 1.18;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		color: #0f172a;
+		margin: 0 0 0.75rem;
+	}
+	.lead {
+		font-size: 1.05rem;
+		color: #475569;
+		margin: 0;
+	}
+
+	/* 2x2 Task Cards */
+	.tasks-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+	}
+	.task-card {
+		display: flex;
+		flex-direction: column;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 1rem;
+		padding: 1.25rem;
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+		transition:
+			border-color 150ms ease,
+			box-shadow 150ms ease,
+			transform 150ms ease;
+	}
+	.task-card:hover {
+		border-color: #cbd5e1;
+		box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
+		transform: translateY(-1px);
+	}
+	.task-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin-bottom: 0.85rem;
+	}
+	.task-icon {
+		display: grid;
+		place-items: center;
+		width: 2.25rem;
+		height: 2.25rem;
+		border-radius: 0.625rem;
+		font-size: 0.95rem;
+	}
+	.accent-slate .task-icon {
+		background: #f1f5f9;
+		color: #334155;
+	}
+	.accent-blue .task-icon {
+		background: #e0f2fe;
+		color: #0369a1;
+	}
+	.accent-teal .task-icon {
+		background: #ccfbf1;
+		color: #0f766e;
+	}
+	.accent-amber .task-icon {
+		background: #fef3c7;
+		color: #b45309;
+	}
+	.task-time {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: #64748b;
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		border-radius: 9999px;
+		padding: 0.15rem 0.55rem;
+	}
+	.task-card h2 {
+		font-size: 1.125rem;
+		line-height: 1.3;
+		font-weight: 750;
+		color: #0f172a;
+		margin: 0 0 0.45rem;
+	}
+	.task-card p {
+		font-size: 0.925rem;
+		color: #475569;
+		margin: 0 0 1.1rem;
+		flex: 1;
+	}
+	.task-footer {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.65rem;
+		padding-top: 0.85rem;
+		border-top: 1px solid #f1f5f9;
+	}
+	.task-guides {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+	}
+	.anchor-link {
+		font-size: 0.8125rem;
+		font-weight: 600;
+		color: #475569;
+		text-decoration: none;
+	}
+	.anchor-link:hover {
+		color: #0f172a;
 		text-decoration: underline;
 		text-underline-offset: 3px;
 	}
-	a:hover {
-		color: #475569;
-	}
-	a:focus-visible {
-		outline: 2px solid #475569;
-		outline-offset: 4px;
-	}
-	.brand {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-weight: 650;
-		text-decoration: none;
-	}
-	.back {
-		font-size: 0.875rem;
-		white-space: nowrap;
-	}
-	.guide-content {
-		padding-bottom: 2rem;
-	}
-	.intro {
-		padding-top: 2rem;
-	}
-	h1 {
-		font-size: clamp(1.65rem, 4vw, 2.1rem);
-		line-height: 1.3;
-		font-weight: 700;
-		margin-bottom: 1rem;
-	}
-	.intro > p,
-	section p,
-	.invitation p {
-		margin-block: 0.75rem;
-	}
-	.actions,
-	.example-links {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0.5rem 1.25rem;
-		margin-block: 1rem;
-	}
-	.actions > span {
-		font-size: 0.875rem;
-		color: #64748b;
-	}
-	.studio-link {
-		font-weight: 650;
-	}
-	.steps {
-		margin-top: 1.5rem;
-		padding-block: 1rem;
-		border-block: 1px solid #e2e8f0;
-	}
-	.steps p {
-		font-weight: 650;
-	}
-	.steps ul {
+
+	/* 3-step micro strip */
+	.flow-strip {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.25rem 2rem;
-		margin-block: 0.5rem 0;
-		font-size: 0.9375rem;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.75rem;
+		list-style: none;
+		padding: 1rem 1.15rem;
+		margin: 1.25rem 0 0;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 0.875rem;
 	}
-	.steps .chapter-hint {
-		font-weight: 400;
-		margin-block: 0.5rem;
-	}
-	.steps li {
+	.flow-strip li {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.65rem;
 		margin: 0;
 	}
-	section {
-		padding-top: 2rem;
-		scroll-margin-top: 1rem;
+	.flow-num {
+		display: grid;
+		place-items: center;
+		width: 1.5rem;
+		height: 1.5rem;
+		border-radius: 9999px;
+		background: #152030;
+		color: #ffffff;
+		font-size: 0.75rem;
+		font-weight: 700;
+		flex-shrink: 0;
+		margin-top: 0.1rem;
 	}
-	.eyebrow {
+	.flow-strip strong {
+		display: block;
 		font-size: 0.875rem;
+		color: #0f172a;
+	}
+	.flow-strip div span {
+		display: block;
+		font-size: 0.8rem;
+		color: #64748b;
+		line-height: 1.4;
+	}
+
+	.examples-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem 1rem;
+		margin-top: 0.9rem;
+		font-size: 0.85rem;
+	}
+	.examples-label {
+		color: #64748b;
+		font-weight: 600;
+	}
+	.examples-bar a {
+		color: #0f172a;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.examples-bar a:hover {
+		color: #0369a1;
+	}
+
+	/* Chapter Jump Nav */
+	.chapter-nav {
+		margin-top: 2.25rem;
+		padding: 1rem 1.25rem;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 0.875rem;
+	}
+	.chapter-nav-title {
+		display: block;
+		font-size: 0.75rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #64748b;
+		margin-bottom: 0.65rem;
+	}
+	.chapter-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.chapter-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.35rem 0.75rem;
+		border-radius: 9999px;
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		font-size: 0.84rem;
+		font-weight: 600;
+		color: #1e293b;
+		text-decoration: none;
+	}
+	.chapter-pill:hover {
+		background: #152030;
+		border-color: #152030;
+		color: #ffffff;
+	}
+	.chapter-pill:hover .chapter-num {
+		color: #cbd5e1;
+	}
+	.chapter-num {
+		font-family: var(--codeFont, monospace);
+		font-size: 0.72rem;
 		color: #64748b;
 	}
-	h2 {
-		font-size: 1.5rem;
-		line-height: 1.35;
-		font-weight: 650;
-		margin-bottom: 0.75rem;
+
+	/* Chapters */
+	.chapter {
+		margin-top: 2.25rem;
+		padding: 1.75rem;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 1rem;
+		scroll-margin-top: 4.5rem;
 	}
-	h3 {
-		font-size: 1.125rem;
-		font-weight: 650;
-		margin-block: 1.5rem 0.5rem;
+	.chapter-header {
+		margin-bottom: 1rem;
 	}
-	ul,
-	ol {
-		padding-left: 1.5rem;
-		margin-block: 1rem;
+	.eyebrow {
+		font-size: 0.78rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: #64748b;
+		margin: 0 0 0.25rem;
 	}
-	ol {
+	.chapter h2 {
+		font-size: 1.4rem;
+		line-height: 1.25;
+		font-weight: 750;
+		color: #0f172a;
+		margin: 0 0 0.5rem;
+	}
+	.chapter-intro {
+		color: #475569;
+		margin: 0;
+	}
+	.chapter p a,
+	.step-list a {
+		color: #0369a1;
+		font-weight: 600;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.chapter p a:hover,
+	.step-list a:hover {
+		color: #0c4a6e;
+	}
+
+	.step-list {
+		padding-left: 1.35rem;
+		margin: 1rem 0;
 		list-style: decimal;
 	}
-	ul {
-		list-style: disc;
+	.step-list li {
+		margin-bottom: 0.55rem;
+		padding-left: 0.2rem;
 	}
-	li {
-		padding-left: 0.125rem;
-		margin-bottom: 0.5rem;
+
+	.checklist {
+		list-style: none;
+		padding: 0;
+		margin: 1rem 0;
+		display: grid;
+		gap: 0.5rem;
 	}
-	aside {
-		border-left: 2px solid #cbd5e1;
-		padding: 0.5rem 1rem;
+	.checklist li {
+		position: relative;
+		padding-left: 1.5rem;
+	}
+	.checklist li::before {
+		content: '✓';
+		position: absolute;
+		left: 0;
+		font-weight: 800;
+		color: #0f766e;
+	}
+
+	/* Mini Cards (Chapter 2) */
+	.mini-cards {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 0.75rem;
+		margin: 1rem 0;
+	}
+	.mini-card {
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		border-radius: 0.75rem;
+		padding: 0.9rem 1rem;
+	}
+	.mini-card h3 {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-size: 0.95rem;
+		font-weight: 700;
+		color: #0f172a;
+		margin: 0 0 0.35rem;
+	}
+	.mini-card p {
+		font-size: 0.875rem;
+		color: #475569;
+		margin: 0;
+	}
+
+	/* Collapsible Deep Dives */
+	.deep-dive {
 		margin-top: 1rem;
-		font-size: 0.9375rem;
+		padding: 0.75rem 1rem;
+		background: #f8fafc;
+		border: 1px solid #e2e8f0;
+		border-radius: 0.75rem;
+		font-size: 0.92rem;
+	}
+	.deep-dive summary {
+		cursor: pointer;
+		font-weight: 650;
+		color: #0f172a;
+	}
+	.deep-dive p {
+		margin: 0.6rem 0 0;
 		color: #475569;
 	}
-	figure {
-		margin-block: 1.5rem 0;
+
+	/* Screenshots */
+	.shot-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1rem;
+		margin-top: 1.25rem;
 	}
-	figure a {
+	.shot {
+		margin: 1.25rem 0 0;
+	}
+	.shot-grid .shot {
+		margin-top: 0;
+	}
+	.shot a {
 		display: block;
+		overflow: hidden;
+		border-radius: 0.625rem;
 		border: 1px solid #e2e8f0;
+		background: #f8fafc;
 	}
-	figure img {
+	.shot img {
 		display: block;
 		width: 100%;
 		height: auto;
 	}
-	figcaption,
-	.source-note {
+	.shot figcaption {
+		margin-top: 0.45rem;
 		font-size: 0.8125rem;
-		line-height: 1.6;
 		color: #64748b;
+		line-height: 1.5;
 	}
-	figcaption {
-		margin-top: 0.5rem;
+	.shot-hint {
+		margin-left: 0.35rem;
+		color: #94a3b8;
 	}
+
+	/* Footer Invitation */
 	.invitation {
-		margin-top: 2rem;
-		padding-top: 1.5rem;
-		border-top: 1px solid #e2e8f0;
+		margin-top: 2.5rem;
+		padding: 1.75rem;
+		background: #ffffff;
+		border: 1px solid #e2e8f0;
+		border-radius: 1rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.25rem;
 	}
-	.source-note {
-		margin-top: 1.5rem;
+	.invitation-copy {
+		max-width: 34rem;
+	}
+	.invitation h2 {
+		font-size: 1.35rem;
+		font-weight: 750;
+		color: #0f172a;
+		margin: 0 0 0.45rem;
+	}
+	.invitation p {
+		margin: 0.35rem 0;
+		color: #475569;
+	}
+	.beer-note {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		color: #92400e !important;
+		background: #fef3c7;
+		border-radius: 0.5rem;
+		padding: 0.35rem 0.65rem;
+		margin-top: 0.65rem !important;
+		font-size: 0.9rem;
+	}
+	.invitation-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.65rem;
+	}
+
+	@media (max-width: 780px) {
+		.tasks-grid,
+		.flow-strip,
+		.mini-cards,
+		.shot-grid {
+			grid-template-columns: 1fr;
+		}
+		.chapter {
+			padding: 1.25rem;
+		}
 	}
 	@media (max-width: 600px) {
-		header,
-		.guide-content {
-			width: calc(100% - 2rem);
+		.shell {
+			width: calc(100% - 1.5rem);
 		}
-		.steps ul {
-			grid-template-columns: 1fr;
+		.topbar-actions .nav-link {
+			display: none;
 		}
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.guide {
 			scroll-behavior: auto;
+		}
+		.task-card,
+		.btn-primary,
+		.btn-secondary,
+		.btn-card {
+			transition: none;
 		}
 	}
 </style>

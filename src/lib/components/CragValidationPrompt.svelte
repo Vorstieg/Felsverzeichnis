@@ -5,10 +5,12 @@
 
 	let {
 		issue,
-		editorUrl = ''
+		editorUrl = '',
+		onVisibilityChange
 	}: {
 		issue: import('$lib/types/application').ImprovementIssue | null;
 		editorUrl?: string;
+		onVisibilityChange?: (_visible: boolean) => void;
 	} = $props();
 	let dismissed = $state(false);
 	const maxAge = 30 * 24 * 60 * 60 * 1000;
@@ -16,6 +18,10 @@
 		issue ? `fels-validation-dismissal:${issue.target.cragPath}:${issue.rule}` : ''
 	);
 	let href = $derived(issue && editorUrl ? buildFelsstudioUrl(editorUrl, issue.target) : null);
+
+	$effect(() => {
+		onVisibilityChange?.(Boolean(issue && !dismissed));
+	});
 
 	$effect(() => {
 		if (!browser || !issue) return;

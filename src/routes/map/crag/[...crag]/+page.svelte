@@ -16,7 +16,7 @@
 	import { getTypeColor, getTypeColorClass } from '$lib/assets/js/route-types.js';
 	import TopoButton from '$lib/components/ui/TopoButton.svelte';
 	import CragValidationPrompt from '$lib/components/CragValidationPrompt.svelte';
-	import { getCragValidationIssue } from '$lib/assets/js/crag-validation.js';
+	import { buildFelsstudioUrl, getCragValidationIssue } from '$lib/assets/js/crag-validation.js';
 	import ImageViewer from '$lib/components/ui/ImageViewer.svelte';
 	import RouteGpxDownload from '$lib/components/topo/RouteGpxDownload.svelte';
 	import RouteList from '$lib/components/topo/RouteList.svelte';
@@ -209,6 +209,16 @@
 	let tags = $derived(data.currentData?.properties?.tags?.filter((tag) => tag != null));
 	let equipment = $derived(data.currentData.properties.equipment);
 	let images = $derived(details?.images);
+	let validationPromptVisible = $state(false);
+	let studioEditUrl = $derived(
+		['crag', 'sector'].includes(data.currentData.properties.kind)
+			? buildFelsstudioUrl(felsstudioUrl, {
+					cragPath: activeSectorId ? data.currentLocation.path : data.cragPathUrl,
+					sectorId: activeSectorId
+				})
+			: null
+	);
+	let showStudioEditPill = $derived(Boolean(studioEditUrl && details && !validationPromptVisible));
 	let validationIssue = $derived.by(() =>
 		details && ['crag', 'sector'].includes(data.currentData.properties.kind)
 			? getCragValidationIssue({
@@ -580,9 +590,27 @@
 						<span>{$_('ui.google_maps')}</span>
 					</a>
 				{/if}
+				{#if showStudioEditPill}
+					<a
+						href={studioEditUrl}
+						target="_blank"
+						rel="noopener"
+						data-testid="crag-edit-in-studio"
+						class="group hover:bg-ink inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-gray-200 bg-white px-4 text-sm font-semibold whitespace-nowrap text-gray-600 no-underline shadow-sm transition-all hover:text-white max-sm:h-11"
+					>
+						<i class="fa-solid fa-pen-to-square"></i>
+						<span>{$_('ui.edit_in_studio')}</span>
+					</a>
+				{/if}
 			</div>
 
-			<CragValidationPrompt issue={validationIssue} editorUrl={felsstudioUrl} />
+			<CragValidationPrompt
+				issue={validationIssue}
+				editorUrl={felsstudioUrl}
+				onVisibilityChange={(visible: boolean) => {
+					validationPromptVisible = visible;
+				}}
+			/>
 
 			<div class="dynamic-reveal-images sm:mb-8">
 				{#if (images?.length ?? 0) > 0}

@@ -125,3 +125,50 @@ export function selectionExpression(selectedPath) {
 	const decodedPath = decodeURIComponent(selectedPath);
 	return ['==', ['index-of', ['concat', ['get', 'filePath'], '/'], decodedPath + '/'], 0];
 }
+
+/**
+ * Parses a MapLibre URL hash (#zoom/lat/lng[/bearing[/pitch]]).
+ * Returns null for non-coordinate hashes such as page section anchors (#gebiete, #gpx).
+ * @param {string} hash
+ * @returns {{ zoom: number; center: [number, number]; bearing?: number; pitch?: number } | null}
+ */
+export function parseMapHash(hash) {
+	if (!hash) return null;
+	const cleaned = hash.replace(/^#/, '');
+	const parts = cleaned.split('/');
+	if (parts.length < 3 || parts.length > 5) return null;
+	const numbers = parts.map((part) => Number(part));
+	if (numbers.some((value) => !Number.isFinite(value))) return null;
+	const [zoom, lat, lng, bearing, pitch] = numbers;
+	if (zoom < 0 || zoom > 24 || lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
+	return {
+		zoom,
+		center: [lng, lat],
+		...(bearing !== undefined ? { bearing } : {}),
+		...(pitch !== undefined ? { pitch } : {})
+	};
+}
+
+/**
+ * Formats a map camera position into a MapLibre-compatible URL hash (#zoom/lat/lng[/bearing[/pitch]]).
+ * @param {{ zoom: number; center: { lng: number; lat: number } | [number, number]; bearing?: number; pitch?: number }} camera
+ * @returns {string}
+ */
+export function formatMapHash({ zoom, center, bearing = 0, pitch = 0 }) {
+	const lng = Array.isArray(center) ? center[0] : center.lng;
+	const lat = Array.isArray(center) ? center[1] : center.lat;
+	const z = Math.round(zoom * 100) / 100;
+	const precision = Math.max(
+		0,
+		Math.ceil((zoom * Math.LN2 + Math.log(512 / 360 / 0.5)) / Math.LN10)
+	);
+	const factor = 10 ** precision;
+	/** @param {number} value */
+	const roundCoord = (value) => Math.round(value * factor) / factor;
+	const parts = [z, roundCoord(lat), roundCoord(lng)];
+	const roundedBearing = Math.round(bearing * 10) / 10;
+	const roundedPitch = Math.round(pitch);
+	if (roundedBearing || roundedPitch) parts.push(roundedBearing);
+	if (roundedPitch) parts.push(roundedPitch);
+	return `#${parts.join('/')}`;
+}
