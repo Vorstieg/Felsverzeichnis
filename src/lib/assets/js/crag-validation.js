@@ -9,6 +9,7 @@ function hasText(value) {
 export function has2DTopo(topo) {
 	return Boolean(
 		topo?.image2D ||
+		topo?.overlayImages?.some((image) => image.visible !== false) ||
 		topo?.outlines?.length ||
 		topo?.fixPoints?.some((point) => point.position2D) ||
 		topo?.textLabels?.some((label) => label.position2D) ||

@@ -234,7 +234,7 @@ test('2D topo renders SVG geometry and supports route selection', async ({ page 
 	await expect(svg.locator('.visible-line')).toHaveAttribute('d', /.+/);
 	await expect(svg.locator('.rock-outline')).toHaveCount(1);
 	await expect(svg.locator('.symbol-group')).toHaveCount(1);
-	await expect(svg.locator('.topo-text-label')).toHaveText('Summit');
+	await expect(svg.locator('.text-label')).toHaveText('Summit');
 
 	await svg.locator('.hit-area').click({ force: true });
 	await expect(page).toHaveURL(/route-1/);

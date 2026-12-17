@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { topoSymbols } from '@vorstieg/topo-renderer';
+	import type { CustomTopoIcon } from '@vorstieg/fels-types/types';
 	import { fly } from 'svelte/transition';
 
 	type LegendGroup = {
@@ -12,8 +13,14 @@
 	let {
 		open = false,
 		usedTypes = [],
+		customIcons = [],
 		onClose = () => {}
-	}: { open?: boolean; usedTypes?: string[]; onClose?: () => void } = $props();
+	}: {
+		open?: boolean;
+		usedTypes?: string[];
+		customIcons?: CustomTopoIcon[];
+		onClose?: () => void;
+	} = $props();
 
 	const groups: LegendGroup[] = [
 		{
@@ -71,8 +78,17 @@
 
 	const usedSet = $derived(new Set(usedTypes));
 	const symbolMap = new Map(topoSymbols.map((symbol) => [symbol.id, symbol]));
-	const groupedSymbols = $derived(
-		groups
+	const usedCustomSymbols = $derived(
+		customIcons
+			.filter((icon) => icon?.id && icon.icon && !symbolMap.has(icon.id) && usedSet.has(icon.id))
+			.map((icon) => ({
+				id: icon.id,
+				name: icon.name?.trim() || icon.id,
+				icon: icon.icon
+			}))
+	);
+	const groupedSymbols = $derived([
+		...groups
 			.map((group) => ({
 				...group,
 				symbols: group.symbolIds
@@ -82,8 +98,19 @@
 							symbol !== undefined && usedSet.has(symbol.id)
 					)
 			}))
-			.filter((group) => group.symbols.length > 0)
-	);
+			.filter((group) => group.symbols.length > 0),
+		...(usedCustomSymbols.length > 0
+			? [
+					{
+						id: 'custom',
+						name: 'Custom',
+						icon: 'fa-icons',
+						symbolIds: usedCustomSymbols.map((symbol) => symbol.id),
+						symbols: usedCustomSymbols
+					}
+				]
+			: [])
+	]);
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape' && open) onClose();

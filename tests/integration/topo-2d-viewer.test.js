@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Topo2DViewer from '$lib/components/topo/Topo2DViewer.svelte';
+import TopoLegend from '$lib/components/topo/TopoLegend.svelte';
 
 const topo = {
 	routes: [],
@@ -27,7 +28,7 @@ const topo = {
 			text: 'Summit',
 			position2D: [0.5, 0.2],
 			rotation2D: 10,
-			fontSize2D: 0.03,
+			fontSize2D: 28,
 			color: '#123456'
 		},
 		{ id: 'default-label', text: 'Default', position2D: [0.25, 0.25] },
@@ -39,6 +40,10 @@ const topo = {
 const routes = [
 	{
 		id: 'route-1',
+		name: 'Direkte Nordkante',
+		type: 'sports-climbing',
+		length: 26,
+		grade: { scale: 'french', value: '6b+', standardizedValue: '6b+' },
 		points2D: [
 			[0.2, 0.8],
 			[0.5, 0.4],
@@ -70,11 +75,15 @@ describe('Topo2DViewer', () => {
 		expect(svg).toHaveAttribute('viewBox', '0 0 1000 500');
 		expect(svg.querySelector('.bg-image')).toHaveAttribute('preserveAspectRatio', 'xMidYMid slice');
 		expect(svg.querySelectorAll('.route-group')).toHaveLength(1);
+		expect(svg.querySelector('.route-halo')).toHaveAttribute('stroke', 'rgba(255, 255, 255, 0.72)');
+		expect(svg.querySelector('.route-label')).toHaveAttribute('paint-order', 'stroke fill');
 		expect(svg.querySelectorAll('.rock-outline')).toHaveLength(1);
 		expect(svg.querySelectorAll('.symbol-group')).toHaveLength(1);
-		expect(svg.querySelectorAll('.topo-text-label')).toHaveLength(3);
-		expect(svg.querySelector('.topo-text-label')).toHaveTextContent('Summit');
-		expect(svg.querySelector('.topo-text-label')).toHaveAttribute(
+		expect(svg.querySelector('.topo-text-labels-layer')).toBeNull();
+		expect(svg.querySelectorAll('.text-layer .text-label')).toHaveLength(3);
+		expect(svg.querySelector('.text-layer .text-label')).toHaveTextContent('Summit');
+		expect(svg.querySelector('.text-layer .text-label')).toHaveAttribute('font-size', '28');
+		expect(svg.querySelector('.text-layer .text-label-group')).toHaveAttribute(
 			'transform',
 			'translate(500, 100) rotate(10)'
 		);
@@ -172,16 +181,212 @@ describe('Topo2DViewer', () => {
 		expect(route.querySelector('.visible-line')).toHaveAttribute('stroke', '#3b82f6');
 	});
 
-	it('applies d3 zoom transforms to the content group', async () => {
-		const { container } = await renderViewer();
+	it('applies d3 zoom transforms without re-rendering the SVG and adapts hit area width', async () => {
+		const { container, queryByTestId } = await renderViewer();
 		const svg = container.querySelector('svg');
 		const content = svg.querySelector(':scope > g');
+		const initialHitWidth = Number(svg.querySelector('.hit-area').getAttribute('stroke-width'));
 		Object.defineProperty(svg, 'viewBox', {
 			value: { baseVal: { x: 0, y: 0, width: 1000, height: 500 } }
 		});
+		expect(queryByTestId('topo-2d-reset-view')).toBeNull();
+		const rafSpy = vi.spyOn(window, 'requestAnimationFrame');
 
 		await fireEvent.wheel(svg, { deltaY: -120, clientX: 400, clientY: 200 });
+		await tick();
 
 		expect(content.getAttribute('transform')).toContain('scale(');
+		expect(rafSpy).not.toHaveBeenCalled();
+		expect(Number(svg.querySelector('.hit-area').getAttribute('stroke-width'))).toBeLessThan(
+			initialHitWidth
+		);
+		expect(queryByTestId('topo-2d-reset-view')).not.toBeNull();
+	});
+
+	it('frames a selected route and resets view via reset button, keyboard 0, and double-click', async () => {
+		vi.spyOn(window, 'matchMedia').mockImplementation(() => ({
+			matches: true,
+			media: '(prefers-reduced-motion: reduce)',
+			onchange: null,
+			addEventListener: () => {},
+			removeEventListener: () => {},
+			addListener: () => {},
+			removeListener: () => {},
+			dispatchEvent: () => false
+		}));
+		const { container, getByTestId, queryByTestId } = await renderViewer({
+			selectedRouteId: 'route-1'
+		});
+		const svg = container.querySelector('svg');
+		const content = svg.querySelector(':scope > g');
+		expect(content.getAttribute('transform')).toContain('scale(');
+		expect(getByTestId('topo-2d-reset-view')).toBeInTheDocument();
+
+		// Reset via button click
+		await fireEvent.click(getByTestId('topo-2d-reset-view'));
+		await tick();
+		expect(content.getAttribute('transform')).toBe('translate(0,0) scale(1)');
+		expect(queryByTestId('topo-2d-reset-view')).toBeNull();
+
+		// Zoom again and reset via '0' keyboard shortcut
+		Object.defineProperty(svg, 'viewBox', {
+			value: { baseVal: { x: 0, y: 0, width: 1000, height: 500 } }
+		});
+		await fireEvent.wheel(svg, { deltaY: -120, clientX: 400, clientY: 200 });
+		await tick();
+		expect(getByTestId('topo-2d-reset-view')).toBeInTheDocument();
+
+		await fireEvent.keyDown(window, { key: '0' });
+		await tick();
+		expect(content.getAttribute('transform')).toBe('translate(0,0) scale(1)');
+
+		// Zoom again and reset via double-click on empty canvas
+		await fireEvent.wheel(svg, { deltaY: -120, clientX: 400, clientY: 200 });
+		await tick();
+		expect(getByTestId('topo-2d-reset-view')).toBeInTheDocument();
+
+		await fireEvent.dblClick(svg);
+		await tick();
+		expect(content.getAttribute('transform')).toBe('translate(0,0) scale(1)');
+	});
+
+	it('shows a hover route preview pill with name, number, grade, and length', async () => {
+		const { container, getByTestId, queryByTestId } = await renderViewer();
+		expect(queryByTestId('topo-2d-hover-pill')).toBeNull();
+
+		const route = container.querySelector('.route-group');
+		await fireEvent.mouseEnter(route);
+		await tick();
+
+		const pill = getByTestId('topo-2d-hover-pill');
+		expect(pill).toHaveTextContent('1');
+		expect(pill).toHaveTextContent('Direkte Nordkante');
+		expect(pill).toHaveTextContent('6b+');
+		expect(pill).toHaveTextContent('26m');
+
+		await fireEvent.mouseLeave(route);
+		await tick();
+		expect(queryByTestId('topo-2d-hover-pill')).toBeNull();
+	});
+
+	it('renders custom icons and behind/above overlay images from topo JSON', async () => {
+		const { container } = await renderViewer({
+			topo: {
+				...topo,
+				customIcons: [
+					{
+						id: 'custom-star',
+						name: 'Star',
+						icon: 'https://lager.test/api/fs/wall/wall-icon-custom-star.svg',
+						width: 32,
+						height: 24
+					}
+				],
+				fixPoints: [
+					{ id: 'fp-custom', type: 'custom-star', position2D: [0.4, 0.5], rotation2D: 0 }
+				],
+				overlayImages: [
+					{
+						id: 'behind-img',
+						name: 'Behind',
+						src: 'https://lager.test/api/fs/wall/wall-overlay-behind.png',
+						position2D: [0.25, 0.5],
+						width: 180,
+						height: 90,
+						opacity: 0.6,
+						placement: 'behind',
+						visible: true
+					},
+					{
+						id: 'above-img',
+						name: 'Above',
+						src: 'https://lager.test/api/fs/wall/wall-overlay-above.png',
+						position2D: [0.75, 0.25],
+						width: 100,
+						height: 60,
+						placement: 'above',
+						visible: true
+					},
+					{
+						id: 'hidden-img',
+						name: 'Hidden',
+						src: 'https://lager.test/api/fs/wall/wall-overlay-hidden.png',
+						position2D: [0.5, 0.5],
+						width: 80,
+						height: 80,
+						placement: 'above',
+						visible: false
+					}
+				]
+			}
+		});
+
+		const svg = container.querySelector('svg');
+		const content = svg.querySelector(':scope > g');
+		const layerClasses = Array.from(content.children, (node) => node.getAttribute('class'));
+		expect(layerClasses.indexOf('images-behind-layer')).toBeGreaterThan(
+			layerClasses.indexOf('background-layer')
+		);
+		expect(layerClasses.indexOf('images-behind-layer')).toBeLessThan(
+			layerClasses.indexOf('outlines-layer')
+		);
+		expect(layerClasses.indexOf('images-above-layer')).toBeGreaterThan(
+			layerClasses.indexOf('symbols-layer')
+		);
+		expect(layerClasses.indexOf('images-above-layer')).toBeLessThan(
+			layerClasses.indexOf('text-layer')
+		);
+
+		const symbolImg = svg.querySelector('.symbols-layer .symbol-group image');
+		expect(symbolImg).toHaveAttribute(
+			'href',
+			'https://lager.test/api/fs/wall/wall-icon-custom-star.svg'
+		);
+		expect(symbolImg).toHaveAttribute('width', '32');
+		expect(symbolImg).toHaveAttribute('height', '24');
+
+		const behindImg = svg.querySelector('.images-behind-layer image.overlay-image-asset');
+		expect(behindImg).toHaveAttribute(
+			'href',
+			'https://lager.test/api/fs/wall/wall-overlay-behind.png'
+		);
+		expect(behindImg).toHaveAttribute('opacity', '0.6');
+
+		const aboveImgs = svg.querySelectorAll('.images-above-layer image.overlay-image-asset');
+		expect(aboveImgs).toHaveLength(1);
+		expect(aboveImgs[0]).toHaveAttribute(
+			'href',
+			'https://lager.test/api/fs/wall/wall-overlay-above.png'
+		);
+	});
+
+	it('includes used custom icons in TopoLegend', () => {
+		const { getByText, container } = render(TopoLegend, {
+			props: {
+				open: true,
+				usedTypes: ['bolt', 'custom-star'],
+				customIcons: [
+					{
+						id: 'custom-star',
+						name: 'Star Marker',
+						icon: 'https://lager.test/api/fs/wall/wall-icon-custom-star.svg'
+					},
+					{
+						id: 'unused-icon',
+						name: 'Unused',
+						icon: 'https://lager.test/api/fs/wall/wall-icon-unused.svg'
+					}
+				]
+			}
+		});
+
+		expect(getByText('Custom')).toBeInTheDocument();
+		expect(getByText('Star Marker')).toBeInTheDocument();
+		expect(
+			container.querySelector('img[src="https://lager.test/api/fs/wall/wall-icon-custom-star.svg"]')
+		).not.toBeNull();
+		expect(
+			container.querySelector('img[src="https://lager.test/api/fs/wall/wall-icon-unused.svg"]')
+		).toBeNull();
 	});
 });

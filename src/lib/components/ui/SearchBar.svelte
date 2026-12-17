@@ -12,6 +12,7 @@
 	import { getGeometryBounds } from '$lib/assets/js/map-camera.js';
 	import {
 		searchCatalog,
+		interpretSearchTerm,
 		isSearchConfigured,
 		entryHitUrl,
 		routeHitUrl,
@@ -71,7 +72,7 @@
 			abortController = controller;
 			try {
 				const result = await searchCatalog({
-					q: term,
+					...interpretSearchTerm(term),
 					entryLimit: 3,
 					routeLimit: 4,
 					signal: controller.signal

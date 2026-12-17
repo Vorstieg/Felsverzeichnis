@@ -63,6 +63,25 @@ describe('catalog-search utilities', () => {
 		expect(entryFilter.some((f) => f.includes('pitchCount'))).toBe(false);
 	});
 
+	it.each(['sports-climbing', 'multi-pitch', 'bouldering', 'trad'])(
+		'sends %s tag filters to the index without imposing entry kinds',
+		(tag) => {
+			const { q, filters } = interpretSearchTerm(tag);
+			expect(q).toBe('');
+			expect(buildFilter(filters, 'entry')).toEqual(['docType = "entry"', `types IN ["${tag}"]`]);
+			expect(buildFilter(filters, 'route')).toEqual(['docType = "route"', `types IN ["${tag}"]`]);
+		}
+	);
+
+	it('allows geographic entries for searches without tags', () => {
+		expect(buildFilter({}, 'entry')).toEqual(['docType = "entry"']);
+		expect(buildFilter({ types: [] }, 'entry')).toEqual(['docType = "entry"']);
+		expect(buildFilter({ kinds: ['country'] }, 'entry')).toEqual([
+			'docType = "entry"',
+			'kind IN ["country"]'
+		]);
+	});
+
 	it('builds geo bounding box and geo radius filters', () => {
 		const geoFilters = {
 			bbox: [16.0, 48.0, 16.5, 48.5],

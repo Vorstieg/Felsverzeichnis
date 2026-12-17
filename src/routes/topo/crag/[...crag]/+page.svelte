@@ -24,6 +24,7 @@
 	} from '$lib/assets/js/sun-calculations';
 	import { getTypeColorClass } from '$lib/assets/js/route-types.js';
 	import { getAccessTracks, getRouteTracks } from '$lib/assets/js/route-gpx.js';
+	import { has2DTopo } from '$lib/assets/js/crag-validation.js';
 	import RouteGpxDownload from '$lib/components/topo/RouteGpxDownload.svelte';
 	import SceneSetup from '$lib/components/topo/SceneSetup.svelte';
 	import type { Route, Point3D } from '@vorstieg/fels-types/types';
@@ -132,20 +133,17 @@
 	);
 
 	let has3D = $derived(data.has3D);
-	let has2D = $derived(
-		!!data.topo.image2D ||
-			data.topo.routes.some(
-				(r) =>
-					r.points2D?.length ||
-					r.pitches?.some((pitch) => pitch.points2D?.length) ||
-					r.variants?.some((variant) => variant.points2D?.length)
-			) ||
-			data.topo.outlines?.length ||
-			data.topo.fixPoints?.some((fp) => fp.position2D) ||
-			data.topo.textLabels?.some((label) => label.position2D)
-	);
+	let has2D = $derived(has2DTopo(data.topo));
 	let displayMode = $state('3d');
 	let isTopoLegendOpen = $state(false);
+	let topo2DViewer = $state<{
+		printGuidebook: (options: {
+			title: string;
+			subtitle?: string;
+			description?: string;
+			includeBackground?: boolean;
+		}) => Promise<void>;
+	} | null>(null);
 	let usedTopoSymbolTypes = $derived(
 		Array.from(
 			new Set(
@@ -637,9 +635,11 @@
 	{#if mounted}
 		{#if displayMode === '2d' && has2D}
 			<Topo2DViewer
+				bind:this={topo2DViewer}
 				topo={data.topo}
 				routes={data.topo.routes}
 				selectedRouteId={getParentRoute(activeRouteId)?.id ?? activeRouteId}
+				{isInfoPanelOpen}
 				onRouteSelect={(route: Route) =>
 					goto(base + '/topo/crag/' + data.path + '/' + route.id + $page.url.search)}
 				bind:hoveredRouteId
@@ -902,6 +902,18 @@
 					onclick={() => (isTopoLegendOpen = true)}
 				/>
 			{/if}
+			{#if displayMode === '2d' && has2D}
+				<FloatingButton
+					icon="fa-print"
+					title="Print / Save PDF"
+					onclick={() => {
+						void topo2DViewer?.printGuidebook({
+							title: data.name || 'Topo',
+							description: data.description_de || data.description_en
+						});
+					}}
+				/>
+			{/if}
 			{@render hdButton()}
 			{@render sunButton()}
 		</div>
@@ -909,6 +921,7 @@
 			<TopoLegend
 				open={isTopoLegendOpen}
 				usedTypes={usedTopoSymbolTypes}
+				customIcons={data.topo.customIcons ?? []}
 				onClose={() => (isTopoLegendOpen = false)}
 			/>
 		</div>
@@ -934,6 +947,18 @@
 					onclick={() => (isTopoLegendOpen = true)}
 				/>
 			{/if}
+			{#if displayMode === '2d' && has2D}
+				<FloatingButton
+					icon="fa-print"
+					title="Print / Save PDF"
+					onclick={() => {
+						void topo2DViewer?.printGuidebook({
+							title: data.name || 'Topo',
+							description: data.description_de || data.description_en
+						});
+					}}
+				/>
+			{/if}
 			{@render hdButton()}
 			{@render sunButton()}
 		</div>
@@ -941,6 +966,7 @@
 			<TopoLegend
 				open={isTopoLegendOpen}
 				usedTypes={usedTopoSymbolTypes}
+				customIcons={data.topo.customIcons ?? []}
 				onClose={() => (isTopoLegendOpen = false)}
 			/>
 		</div>

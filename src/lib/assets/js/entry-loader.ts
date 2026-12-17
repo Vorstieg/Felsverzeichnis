@@ -129,7 +129,12 @@ export function createEntryLoader(options: Parameters<typeof createCragCache>[0]
 			sectorTopos: childTopos,
 			gradeRoutes: childRoutes.length ? childRoutes : ownRoutes,
 			images: directory
-				.filter((file) => file.type === 'file' && /\.(jpg|jpeg|png|gif|pdf)$/i.test(file.name))
+				.filter(
+					(file) =>
+						file.type === 'file' &&
+						/\.(jpg|jpeg|png|gif|pdf)$/i.test(file.name) &&
+						!/-(?:icon|overlay)-[^/]+\.(?:jpg|jpeg|png|gif)$/i.test(file.name)
+				)
 				.map((file) => `${options.apiUrl}/${location.path}/${file.name}`),
 			has3DTopo: directory.some(
 				(file) => file.type === 'file' && file.name === context.paths.getGlbName()
