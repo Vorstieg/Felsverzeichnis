@@ -6,6 +6,7 @@ import {
 	getMapPadding,
 	getPreferredClimbingType,
 	parseMapHash,
+	pickDeepestFeature,
 	selectionExpression,
 	sortClimbingTypes
 } from '$lib/assets/js/climbing-map-utils.js';
@@ -172,5 +173,32 @@ describe('climbing map utilities', () => {
 		expect(formatMapHash({ zoom: 12.5, center: { lng: 13.5231, lat: 47.4667 }, pitch: 40 })).toBe(
 			'#12.5/47.4667/13.5231/0/40'
 		);
+	});
+
+	it('picks the lowest feature in the hierarchy when features overlap', () => {
+		const country = { properties: { kind: 'country', filePath: 'europe/austria' } };
+		const region = { properties: { kind: 'region', filePath: 'europe/austria/lower-austria' } };
+		const area = {
+			properties: { kind: 'area', filePath: 'europe/austria/lower-austria/wienerwald' }
+		};
+		const subArea = {
+			properties: { kind: 'area', filePath: 'europe/austria/lower-austria/wienerwald/sued' }
+		};
+		const crag = {
+			properties: { kind: 'crag', filePath: 'europe/austria/lower-austria/wienerwald/peilstein' }
+		};
+		const sector = {
+			properties: {
+				kind: 'sector',
+				filePath: 'europe/austria/lower-austria/wienerwald/peilstein/westwand'
+			}
+		};
+
+		expect(pickDeepestFeature([country, region])).toBe(region);
+		expect(pickDeepestFeature([region, country])).toBe(region);
+		expect(pickDeepestFeature([country, region, area])).toBe(area);
+		expect(pickDeepestFeature([area, subArea])).toBe(subArea);
+		expect(pickDeepestFeature([crag, sector])).toBe(sector);
+		expect(pickDeepestFeature([])).toBeNull();
 	});
 });

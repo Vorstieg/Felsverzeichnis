@@ -172,3 +172,27 @@ export function formatMapHash({ zoom, center, bearing = 0, pitch = 0 }) {
 	if (roundedPitch) parts.push(roundedPitch);
 	return `#${parts.join('/')}`;
 }
+
+/** @type {Record<string, number>} */
+const KIND_RANK = { country: 1, region: 2, area: 3, crag: 4, sector: 5 };
+
+/**
+ * Picks the lowest (most specific) feature in the hierarchy from overlapping map features.
+ * @template {{ properties?: { kind?: unknown; filePath?: unknown } | null }} T
+ * @param {readonly T[] | null | undefined} features
+ * @returns {T | null}
+ */
+export function pickDeepestFeature(features) {
+	if (!features?.length) return null;
+	/** @param {T} feature */
+	const score = (feature) => {
+		const rank =
+			typeof feature?.properties?.kind === 'string' ? (KIND_RANK[feature.properties.kind] ?? 0) : 0;
+		const depth =
+			typeof feature?.properties?.filePath === 'string' && feature.properties.filePath
+				? feature.properties.filePath.replace(/^\/+|\/+$/g, '').split('/').length
+				: 0;
+		return rank * 100 + depth;
+	};
+	return features.reduce((best, candidate) => (score(candidate) > score(best) ? candidate : best));
+}

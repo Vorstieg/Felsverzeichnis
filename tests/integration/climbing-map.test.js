@@ -938,4 +938,129 @@ describe('ClimbingMap', () => {
 			globalThis.Image = originalImage;
 		}
 	});
+
+	it('always selects clicked markers over polygons and picks the deepest overlapping area', async () => {
+		const originalImage = globalThis.Image;
+		globalThis.Image = class {
+			set src(_) {
+				queueMicrotask(() => this.onload?.());
+			}
+		};
+		const nestedLocations = [
+			{
+				path: 'europe/austria',
+				entry: {
+					type: 'Feature',
+					geometry: {
+						type: 'Polygon',
+						coordinates: [
+							[
+								[15, 47],
+								[17, 47],
+								[17, 49],
+								[15, 49],
+								[15, 47]
+							]
+						]
+					},
+					properties: { id: 'austria', kind: 'country', name: 'Austria' }
+				}
+			},
+			{
+				path: 'europe/austria/lower-austria',
+				entry: {
+					type: 'Feature',
+					geometry: {
+						type: 'Polygon',
+						coordinates: [
+							[
+								[15.5, 47.5],
+								[16.5, 47.5],
+								[16.5, 48.5],
+								[15.5, 48.5],
+								[15.5, 47.5]
+							]
+						]
+					},
+					properties: { id: 'lower-austria', kind: 'region', name: 'Lower Austria' }
+				}
+			},
+			{
+				path: 'europe/austria/lower-austria/wienerwald',
+				entry: {
+					type: 'Feature',
+					geometry: {
+						type: 'Polygon',
+						coordinates: [
+							[
+								[15.9, 47.9],
+								[16.1, 47.9],
+								[16.1, 48.1],
+								[15.9, 48.1],
+								[15.9, 47.9]
+							]
+						]
+					},
+					properties: { id: 'wienerwald', kind: 'area', name: 'Wienerwald' }
+				}
+			},
+			...locations
+		];
+
+		try {
+			const map = await renderMap({ locations: nestedLocations });
+			await map.handlers.get('load')();
+
+			// 1. At zoom < 12, places must not poison _felsHandled before places-dots runs.
+			vi.mocked(goto).mockClear();
+			map.setZoom(8);
+			const lowZoomEvent = {
+				originalEvent: {},
+				point: { x: 10, y: 10 },
+				features: [{ properties: { kind: 'crag', filePath: 'areas/alpine-crag' } }]
+			};
+			map.handlers.get('click:"places"')(lowZoomEvent);
+			expect(lowZoomEvent.originalEvent._felsHandled).toBeUndefined();
+			map.handlers.get('click:"places-dots"')(lowZoomEvent);
+			expect(goto).toHaveBeenCalledWith('/map/crag/areas/alpine-crag');
+
+			// 2. Clicking a marker on top of a sector polygon still selects the marker.
+			vi.mocked(goto).mockClear();
+			map.setZoom(16);
+			map.queryRenderedFeatures = vi.fn((_point, { layers }) => {
+				if (layers.includes('sector-fill')) {
+					return [{ properties: { kind: 'sector', filePath: 'areas/alpine-crag/north' } }];
+				}
+				if (layers.includes('places')) {
+					return [{ properties: { kind: 'crag', filePath: 'areas/alpine-crag' } }];
+				}
+				return [];
+			});
+			const markerOverSectorEvent = {
+				originalEvent: {},
+				point: { x: 20, y: 20 },
+				features: [{ properties: { kind: 'crag', filePath: 'areas/alpine-crag' } }]
+			};
+			map.handlers.get('click:["sector-fill","sector-line"]')(markerOverSectorEvent);
+			expect(goto).not.toHaveBeenCalled();
+			map.handlers.get('click:"places"')(markerOverSectorEvent);
+			expect(goto).toHaveBeenCalledWith('/map/crag/areas/alpine-crag');
+
+			// 3. Clicking overlapping areas picks the one lowest in the hierarchy (area > region > country).
+			vi.mocked(goto).mockClear();
+			map.queryRenderedFeatures = vi.fn(() => []);
+			map.handlers.get('click:["area-fill","area-line"]')({
+				originalEvent: {},
+				point: { x: 30, y: 30 },
+				features: [
+					{ properties: { kind: 'country', filePath: 'europe/austria' } },
+					{ properties: { kind: 'region', filePath: 'europe/austria/lower-austria' } },
+					{ properties: { kind: 'area', filePath: 'europe/austria/lower-austria/wienerwald' } }
+				]
+			});
+			expect(goto).toHaveBeenCalledWith('/map/crag/europe/austria/lower-austria/wienerwald');
+		} finally {
+			globalThis.Image = originalImage;
+		}
+	});
 });

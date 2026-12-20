@@ -20,6 +20,7 @@
 		formatMapHash,
 		getMapPadding as calculateMapPadding,
 		parseMapHash,
+		pickDeepestFeature,
 		selectionExpression
 	} from '$lib/assets/js/climbing-map-utils.js';
 
@@ -576,17 +577,41 @@
 
 		map.getCanvas().style.cursor = 'default';
 
+		const sectorLayerIds = ['sector-fill', 'sector-line'];
+		const cragPolygonLayerIds = ['crag-fill', 'crag-line'];
+		const areaPolygonLayerIds = ['area-fill', 'area-line'];
+
+		const hasRenderedFeatures = (point: maplibregl.PointLike | undefined, layers: string[]) => {
+			if (!point || !map.queryRenderedFeatures) return false;
+			const activeLayers = layers.filter((id) => Boolean(map.getLayer(id)));
+			return (
+				activeLayers.length > 0 &&
+				map.queryRenderedFeatures(point, { layers: activeLayers }).length > 0
+			);
+		};
+
+		const hasClickableMarkerAt = (point: maplibregl.PointLike | undefined) => {
+			const zoom = map.getZoom();
+			const markerLayers =
+				zoom >= 13.5 ? ['places'] : zoom >= 12.0 ? ['places', 'places-dots'] : ['places-dots'];
+			return hasRenderedFeatures(point, markerLayers);
+		};
+
+		const markHandled = (originalEvent: unknown) => {
+			if (originalEvent) {
+				(originalEvent as Record<string, boolean>)._felsHandled = true;
+			}
+		};
+
+		const isHandled = (originalEvent: unknown) =>
+			Boolean((originalEvent as Record<string, boolean> | undefined)?._felsHandled);
+
 		map.on('click', 'places', (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			if (map.getZoom() >= 12.0 && e.features?.[0]) {
-				openFeature(e.features[0]);
-			}
+			if (isHandled(e.originalEvent) || map.getZoom() < 12.0) return;
+			const feature = pickDeepestFeature(e.features);
+			if (!feature) return;
+			markHandled(e.originalEvent);
+			openFeature(feature);
 		});
 
 		map.on('load', async () => {
@@ -607,10 +632,7 @@
 			syncSelectedRouteHighlight();
 		});
 
-		map.on('mouseenter', 'places', function (e) {
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
+		map.on('mouseenter', 'places', function () {
 			if (map.getZoom() >= 12.0) {
 				map.getCanvas().style.cursor = 'pointer';
 			}
@@ -621,7 +643,7 @@
 		});
 
 		map.on('mouseenter', 'places-dots', function () {
-			if (map.getZoom() < 12.0) {
+			if (map.getZoom() < 13.5) {
 				map.getCanvas().style.cursor = 'pointer';
 			}
 		});
@@ -631,13 +653,11 @@
 		});
 
 		map.on('click', 'places-dots', (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			if (map.getZoom() < 12.0 && e.features?.[0]) {
-				openFeature(e.features[0]);
-			}
+			if (isHandled(e.originalEvent) || map.getZoom() >= 13.5) return;
+			const feature = pickDeepestFeature(e.features);
+			if (!feature) return;
+			markHandled(e.originalEvent);
+			openFeature(feature);
 		});
 
 		const topoPathLayerIds = [
@@ -660,15 +680,13 @@
 		});
 
 		map.on('click', topoPathLayerIds, (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
+			if (isHandled(e.originalEvent)) return;
 			const feature = e.features?.[0];
 			const properties = feature?.properties as
 				{ routeId?: string; targetPath?: string } | undefined;
 			if (!properties?.routeId) return;
 
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
+			markHandled(e.originalEvent);
 
 			const targetPath = properties.targetPath || $page.params.crag;
 			if (targetPath) {
@@ -680,142 +698,90 @@
 			}
 		});
 
-		const sectorLayerIds = ['sector-fill', 'sector-line'];
-		map.on('mouseenter', sectorLayerIds, () => {
+		const handlePolygonClick = (
+			e: { originalEvent?: unknown; point?: maplibregl.PointLike; features?: MapGeoJSONFeature[] },
+			higherPriorityLayers: string[],
+			sameTierLayers?: string[]
+		) => {
+			if (isHandled(e.originalEvent)) return;
+			if (hasClickableMarkerAt(e.point) || hasRenderedFeatures(e.point, higherPriorityLayers)) {
+				return;
+			}
+			const candidates = [
+				...(e.features ?? []),
+				...(e.point && sameTierLayers && map.queryRenderedFeatures
+					? map.queryRenderedFeatures(e.point, {
+							layers: sameTierLayers.filter((id) => Boolean(map.getLayer(id)))
+						})
+					: [])
+			];
+			const feature = pickDeepestFeature(candidates);
+			if (!feature) return;
+			markHandled(e.originalEvent);
+			openFeature(feature);
+		};
+
+		const handlePolygonEnter = (
+			e: { point?: maplibregl.PointLike },
+			higherPriorityLayers: string[]
+		) => {
+			if (hasClickableMarkerAt(e.point) || hasRenderedFeatures(e.point, higherPriorityLayers)) {
+				return;
+			}
 			map.getCanvas().style.cursor = 'pointer';
-		});
+		};
+
+		map.on('mouseenter', sectorLayerIds, (e) => handlePolygonEnter(e, []));
 		map.on('mouseleave', sectorLayerIds, () => {
 			map.getCanvas().style.cursor = 'default';
 		});
-		map.on('click', sectorLayerIds, (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
-		});
+		map.on('click', sectorLayerIds, (e) => handlePolygonClick(e, []));
 
-		map.on('mouseenter', 'sector-selected-casing', () => {
-			map.getCanvas().style.cursor = 'pointer';
-		});
+		map.on('mouseenter', 'sector-selected-casing', (e) => handlePolygonEnter(e, []));
 		map.on('mouseleave', 'sector-selected-casing', () => {
 			map.getCanvas().style.cursor = 'default';
 		});
-		map.on('click', 'sector-selected-casing', (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
-		});
+		map.on('click', 'sector-selected-casing', (e) => handlePolygonClick(e, [], sectorLayerIds));
 
-		map.on('mouseenter', 'crag-selected-casing', (e) => {
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
-			map.getCanvas().style.cursor = 'pointer';
-		});
-		map.on('mouseleave', 'crag-selected-casing', () => {
-			map.getCanvas().style.cursor = 'default';
-		});
-		map.on('click', 'crag-selected-casing', (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
-		});
-
-		map.on('mouseenter', 'area-selected-casing', (e) => {
-			if (
-				e.point &&
-				map.queryRenderedFeatures?.(e.point, {
-					layers: [...sectorLayerIds, ...cragPolygonLayerIds]
-				})?.length
-			) {
-				return;
-			}
-			map.getCanvas().style.cursor = 'pointer';
-		});
-		map.on('mouseleave', 'area-selected-casing', () => {
-			map.getCanvas().style.cursor = 'default';
-		});
-		map.on('click', 'area-selected-casing', (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (
-				e.point &&
-				map.queryRenderedFeatures?.(e.point, {
-					layers: [...sectorLayerIds, ...cragPolygonLayerIds]
-				})?.length
-			) {
-				return;
-			}
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
-		});
-
-		const cragPolygonLayerIds = ['crag-fill', 'crag-line'];
-		map.on('mouseenter', cragPolygonLayerIds, (e) => {
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
-			map.getCanvas().style.cursor = 'pointer';
-		});
+		map.on('mouseenter', cragPolygonLayerIds, (e) =>
+			handlePolygonEnter(e, [...sectorLayerIds, 'sector-selected-casing'])
+		);
 		map.on('mouseleave', cragPolygonLayerIds, () => {
 			map.getCanvas().style.cursor = 'default';
 		});
-		map.on('click', cragPolygonLayerIds, (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (e.point && map.queryRenderedFeatures?.(e.point, { layers: sectorLayerIds })?.length) {
-				return;
-			}
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
-		});
+		map.on('click', cragPolygonLayerIds, (e) =>
+			handlePolygonClick(e, [...sectorLayerIds, 'sector-selected-casing'])
+		);
 
-		const areaPolygonLayerIds = ['area-fill', 'area-line'];
-		map.on('mouseenter', areaPolygonLayerIds, (e) => {
-			if (
-				e.point &&
-				map.queryRenderedFeatures?.(e.point, {
-					layers: [...sectorLayerIds, ...cragPolygonLayerIds]
-				})?.length
-			) {
-				return;
-			}
-			map.getCanvas().style.cursor = 'pointer';
+		map.on('mouseenter', 'crag-selected-casing', (e) =>
+			handlePolygonEnter(e, [...sectorLayerIds, 'sector-selected-casing'])
+		);
+		map.on('mouseleave', 'crag-selected-casing', () => {
+			map.getCanvas().style.cursor = 'default';
 		});
+		map.on('click', 'crag-selected-casing', (e) =>
+			handlePolygonClick(e, [...sectorLayerIds, 'sector-selected-casing'], cragPolygonLayerIds)
+		);
+
+		const areaHigherLayers = [
+			...sectorLayerIds,
+			'sector-selected-casing',
+			...cragPolygonLayerIds,
+			'crag-selected-casing'
+		];
+		map.on('mouseenter', areaPolygonLayerIds, (e) => handlePolygonEnter(e, areaHigherLayers));
 		map.on('mouseleave', areaPolygonLayerIds, () => {
 			map.getCanvas().style.cursor = 'default';
 		});
-		map.on('click', areaPolygonLayerIds, (e) => {
-			if ((e.originalEvent as unknown as Record<string, boolean> | undefined)?._felsHandled) return;
-			if (
-				e.point &&
-				map.queryRenderedFeatures?.(e.point, {
-					layers: [...sectorLayerIds, ...cragPolygonLayerIds]
-				})?.length
-			) {
-				return;
-			}
-			if (e.originalEvent) {
-				(e.originalEvent as unknown as Record<string, boolean>)._felsHandled = true;
-			}
-			const feature = e.features?.[0];
-			if (feature) openFeature(feature);
+		map.on('click', areaPolygonLayerIds, (e) => handlePolygonClick(e, areaHigherLayers));
+
+		map.on('mouseenter', 'area-selected-casing', (e) => handlePolygonEnter(e, areaHigherLayers));
+		map.on('mouseleave', 'area-selected-casing', () => {
+			map.getCanvas().style.cursor = 'default';
 		});
+		map.on('click', 'area-selected-casing', (e) =>
+			handlePolygonClick(e, areaHigherLayers, areaPolygonLayerIds)
+		);
 
 		window.addEventListener('crag-review:focus-map-target', handleFocusMapTarget);
 	});
