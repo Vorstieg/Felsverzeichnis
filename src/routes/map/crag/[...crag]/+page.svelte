@@ -12,7 +12,6 @@
 	} from '$lib/assets/js/sun-calculations';
 	import { _, locale } from 'svelte-i18n';
 	import { felsstudioUrl } from '$lib/config.js';
-	import { getGeometryCenter } from '$lib/assets/js/topo-loader-utils.js';
 	import { getTypeColor, getTypeColorClass } from '$lib/assets/js/route-types.js';
 	import TopoButton from '$lib/components/ui/TopoButton.svelte';
 	import CragValidationPrompt from '$lib/components/CragValidationPrompt.svelte';
@@ -310,14 +309,6 @@
 
 	function openSector(event: MouseEvent, sector: import('$lib/types/files').FelsLocation) {
 		event.preventDefault();
-		const center = getGeometryCenter(sector.entry.geometry);
-		if (center) {
-			window.dispatchEvent(
-				new CustomEvent('crag-review:focus-map-target', {
-					detail: { center, zoom: 18 }
-				})
-			);
-		}
 		goto(`${base}/map/crag/${sector.path}`);
 	}
 </script>

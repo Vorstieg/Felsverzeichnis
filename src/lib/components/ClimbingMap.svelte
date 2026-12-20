@@ -874,7 +874,7 @@
 			startManualPan(1200);
 			map.flyTo({
 				center: target.center,
-				zoom: target.zoom ?? 18,
+				zoom: target.zoom ?? 16,
 				padding: getMapPadding(),
 				duration: 1200
 			});
@@ -1497,7 +1497,7 @@
 			lastTargetBounds = cameraTarget.bounds;
 			map.fitBounds(cameraTarget.bounds, {
 				padding: getFitBoundsPadding(cameraTarget.padding),
-				maxZoom: cameraTarget.maxZoom ?? 18,
+				maxZoom: cameraTarget.maxZoom ?? 16,
 				duration: 900
 			});
 		} else if (cameraTarget.type === 'center') {
