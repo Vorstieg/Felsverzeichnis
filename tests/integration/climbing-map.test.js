@@ -1063,4 +1063,42 @@ describe('ClimbingMap', () => {
 			globalThis.Image = originalImage;
 		}
 	});
+
+	it('clamps fitBounds padding on compact mobile viewports so zoom-to-area never aborts', async () => {
+		const originalInnerWidth = window.innerWidth;
+		const originalInnerHeight = window.innerHeight;
+		Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true });
+		Object.defineProperty(window, 'innerHeight', { value: 300, configurable: true });
+		try {
+			const map = await renderMap();
+			map.container = { clientWidth: 375, clientHeight: 300 };
+
+			window.dispatchEvent(
+				new CustomEvent('crag-review:focus-map-target', {
+					detail: {
+						bounds: [
+							[16.01, 47.8],
+							[16.1, 47.86]
+						],
+						padding: 80,
+						maxZoom: 14
+					}
+				})
+			);
+
+			expect(map.bounds).toBeTruthy();
+			const { top, bottom, left, right } = map.bounds.options.padding;
+			expect(top + bottom).toBeLessThan(300 - 90);
+			expect(left + right).toBeLessThan(375 - 100);
+		} finally {
+			Object.defineProperty(window, 'innerWidth', {
+				value: originalInnerWidth,
+				configurable: true
+			});
+			Object.defineProperty(window, 'innerHeight', {
+				value: originalInnerHeight,
+				configurable: true
+			});
+		}
+	});
 });

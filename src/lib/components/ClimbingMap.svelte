@@ -542,6 +542,10 @@
 		});
 		if (import.meta.env.DEV && typeof window !== 'undefined') window.__climbingMap = map;
 
+		map.on('dragstart', () => {
+			lastTargetBounds = null;
+		});
+
 		map.on('moveend', () => {
 			if (isHidden) return;
 			const nextHash = formatMapHash({
@@ -787,7 +791,54 @@
 	});
 
 	let isManuallyPanning = false;
+	let manualPanTimer: ReturnType<typeof setTimeout> | null = null;
 	let lastTargetBounds: [[number, number], [number, number]] | null = null;
+
+	function startManualPan(duration = 1200) {
+		isManuallyPanning = true;
+		if (manualPanTimer) clearTimeout(manualPanTimer);
+		const finish = () => {
+			isManuallyPanning = false;
+			if (manualPanTimer) {
+				clearTimeout(manualPanTimer);
+				manualPanTimer = null;
+			}
+		};
+		manualPanTimer = setTimeout(finish, duration + 150);
+		map.once('moveend', finish);
+	}
+
+	function getFitBoundsPadding(basePadding: number) {
+		const uiPadding = getMapPadding();
+		const container = map?.getContainer?.();
+		const width = container?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 0);
+		const height =
+			container?.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 0);
+		const margin = width > 0 && width <= 640 ? Math.min(basePadding, 24) : basePadding;
+		let top = uiPadding.top + margin;
+		let bottom = uiPadding.bottom + margin;
+		let left = uiPadding.left + margin;
+		let right = uiPadding.right + margin;
+
+		// Clamp padding so MapLibre never aborts fitBounds on compact/mobile viewports (e.g. open soft keyboard).
+		if (height > 0) {
+			const maxVertical = Math.max(0, height - Math.min(120, Math.floor(height * 0.35)));
+			if (top + bottom > maxVertical && top + bottom > 0) {
+				const scale = maxVertical / (top + bottom);
+				top = Math.floor(top * scale);
+				bottom = Math.floor(bottom * scale);
+			}
+		}
+		if (width > 0) {
+			const maxHorizontal = Math.max(0, width - Math.min(120, Math.floor(width * 0.4)));
+			if (left + right > maxHorizontal && left + right > 0) {
+				const scale = maxHorizontal / (left + right);
+				left = Math.floor(left * scale);
+				right = Math.floor(right * scale);
+			}
+		}
+		return { top, bottom, left, right };
+	}
 
 	function areBoundsEqual(
 		b1?: [[number, number], [number, number]] | null,
@@ -812,33 +863,20 @@
 		const target = e.detail;
 		if (target && target.bounds) {
 			lastTargetBounds = target.bounds;
-			const uiPadding = getMapPadding();
-			const base = target.padding ?? 80;
-			isManuallyPanning = true;
+			startManualPan(1200);
 			map.fitBounds(target.bounds, {
-				padding: {
-					top: uiPadding.top + base,
-					bottom: uiPadding.bottom + base,
-					left: uiPadding.left + base,
-					right: uiPadding.right + base
-				},
+				padding: getFitBoundsPadding(target.padding ?? 80),
 				maxZoom: target.maxZoom ?? 14,
 				duration: 1200
 			});
-			map.once('moveend', () => {
-				isManuallyPanning = false;
-			});
 		} else if (target && target.center) {
 			lastTargetBounds = null;
-			isManuallyPanning = true;
+			startManualPan(1200);
 			map.flyTo({
 				center: target.center,
 				zoom: target.zoom ?? 18,
 				padding: getMapPadding(),
 				duration: 1200
-			});
-			map.once('moveend', () => {
-				isManuallyPanning = false;
 			});
 		}
 		if (target && target.path) {
@@ -896,34 +934,23 @@
 			const bounds = getGeometryBounds(entry.geometry);
 			if (bounds) {
 				lastTargetBounds = bounds;
-				isManuallyPanning = true;
+				startManualPan(1200);
 				map.fitBounds(bounds, {
-					padding: {
-						top: uiPadding.top + 40,
-						bottom: uiPadding.bottom + 40,
-						left: uiPadding.left + 40,
-						right: uiPadding.right + 40
-					},
+					padding: getFitBoundsPadding(40),
 					maxZoom: 14,
 					duration: 1200
-				});
-				map.once('moveend', () => {
-					isManuallyPanning = false;
 				});
 				return;
 			}
 		}
 
 		if (!isTargetVisibleAndZoomed(coordinates, uiPadding, 16)) {
-			isManuallyPanning = true;
+			startManualPan(1200);
 			map.flyTo({
 				center: coordinates,
 				zoom: Math.max(map.getZoom(), 16),
 				padding: uiPadding,
 				duration: 1200
-			});
-			map.once('moveend', () => {
-				isManuallyPanning = false;
 			});
 		}
 	}
@@ -1156,7 +1183,10 @@
 	});
 
 	$effect(() => {
-		cameraTarget;
+		if (!cameraTarget) {
+			lastTargetBounds = null;
+			return;
+		}
 		if (!mapReady) return;
 		applyCameraTarget();
 	});
@@ -1465,14 +1495,8 @@
 				return;
 			}
 			lastTargetBounds = cameraTarget.bounds;
-			const base = cameraTarget.padding;
 			map.fitBounds(cameraTarget.bounds, {
-				padding: {
-					top: uiPadding.top + base,
-					bottom: uiPadding.bottom + base,
-					left: uiPadding.left + base,
-					right: uiPadding.right + base
-				},
+				padding: getFitBoundsPadding(cameraTarget.padding),
 				maxZoom: cameraTarget.maxZoom ?? 18,
 				duration: 900
 			});

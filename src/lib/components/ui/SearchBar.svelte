@@ -38,6 +38,7 @@
 
 	let dropdownHeight = $state(0);
 	let activeIndex = $state(-1);
+	let inputEl = $state<HTMLInputElement>();
 
 	let entryHits = $state<EntryHit[]>([]);
 	let routeHits = $state<RouteHit[]>([]);
@@ -115,36 +116,41 @@
 		const locations = ($page.data.allLocations ??
 			$page.data.locations ??
 			[]) as import('$lib/types/files').FelsLocation[];
-		if (item.type === 'entry') {
-			goto(entryHitUrl(base, item.data));
-			const isAreaOrRegion = ['area', 'region', 'country'].includes(item.data.kind);
-			if (isAreaOrRegion) {
-				const loc = locations.find((l) => l.path === item.data.path);
-				const bounds =
-					loc?.entry?.geometry && loc.entry.geometry.type !== 'Point'
-						? getGeometryBounds(loc.entry.geometry)
-						: null;
-				if (bounds) {
+		inputEl?.blur();
+		const targetUrl =
+			item.type === 'entry' ? entryHitUrl(base, item.data) : routeHitUrl(base, item.data);
+		const targetPathname = targetUrl.split('#')[0];
+		const isSameRoute = $page.url.pathname === targetPathname;
+		goto(targetUrl);
+
+		if (isSameRoute) {
+			if (item.type === 'entry') {
+				const isAreaOrRegion = ['area', 'region', 'country'].includes(item.data.kind);
+				if (isAreaOrRegion) {
+					const loc = locations.find((l) => l.path === item.data.path);
+					const bounds =
+						loc?.entry?.geometry && loc.entry.geometry.type !== 'Point'
+							? getGeometryBounds(loc.entry.geometry)
+							: null;
+					if (bounds) {
+						window.dispatchEvent(
+							new CustomEvent('crag-review:focus-map-target', {
+								detail: { bounds, padding: 80, maxZoom: 14, path: item.data.path }
+							})
+						);
+					}
+				} else if (item.data._geo) {
 					window.dispatchEvent(
 						new CustomEvent('crag-review:focus-map-target', {
-							detail: { bounds, padding: 80, maxZoom: 14, path: item.data.path }
+							detail: {
+								center: [item.data._geo.lng, item.data._geo.lat],
+								zoom: 16,
+								path: item.data.path
+							}
 						})
 					);
 				}
 			} else if (item.data._geo) {
-				window.dispatchEvent(
-					new CustomEvent('crag-review:focus-map-target', {
-						detail: {
-							center: [item.data._geo.lng, item.data._geo.lat],
-							zoom: 16,
-							path: item.data.path
-						}
-					})
-				);
-			}
-		} else {
-			goto(routeHitUrl(base, item.data));
-			if (item.data._geo) {
 				window.dispatchEvent(
 					new CustomEvent('crag-review:focus-map-target', {
 						detail: {
@@ -192,6 +198,7 @@
 			<Logo class="h-6 w-6" />
 		</a>
 		<input
+			bind:this={inputEl}
 			bind:value={searchTerm}
 			onfocus={() => (isFocused = true)}
 			onblur={() => setTimeout(() => (isFocused = false), 220)}
