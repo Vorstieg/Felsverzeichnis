@@ -866,6 +866,7 @@
 			startManualPan(1200);
 			map.fitBounds(target.bounds, {
 				padding: getFitBoundsPadding(target.padding ?? 80),
+				absolutePadding: true,
 				maxZoom: target.maxZoom ?? 14,
 				duration: 1200
 			});
@@ -933,10 +934,12 @@
 		) {
 			const bounds = getGeometryBounds(entry.geometry);
 			if (bounds) {
+				if (areBoundsEqual(lastTargetBounds, bounds)) return;
 				lastTargetBounds = bounds;
 				startManualPan(1200);
 				map.fitBounds(bounds, {
 					padding: getFitBoundsPadding(40),
+					absolutePadding: true,
 					maxZoom: 14,
 					duration: 1200
 				});
@@ -944,7 +947,7 @@
 			}
 		}
 
-		if (!isTargetVisibleAndZoomed(coordinates, uiPadding, 16)) {
+		if (!isManuallyPanning && !isTargetVisibleAndZoomed(coordinates, uiPadding, 16)) {
 			startManualPan(1200);
 			map.flyTo({
 				center: coordinates,
@@ -1185,6 +1188,9 @@
 	$effect(() => {
 		if (!cameraTarget) {
 			lastTargetBounds = null;
+			if (map && mapReady && !detailsShown) {
+				map.easeTo({ padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 300 });
+			}
 			return;
 		}
 		if (!mapReady) return;
@@ -1495,8 +1501,10 @@
 				return;
 			}
 			lastTargetBounds = cameraTarget.bounds;
+			startManualPan(900);
 			map.fitBounds(cameraTarget.bounds, {
 				padding: getFitBoundsPadding(cameraTarget.padding),
+				absolutePadding: true,
 				maxZoom: cameraTarget.maxZoom ?? 16,
 				duration: 900
 			});
@@ -1506,6 +1514,7 @@
 				return;
 			}
 
+			startManualPan(1200);
 			map.flyTo({
 				center: [cameraTarget.center[0] + 0.00001, cameraTarget.center[1]],
 				zoom: Math.max(map.getZoom(), cameraTarget.zoom),

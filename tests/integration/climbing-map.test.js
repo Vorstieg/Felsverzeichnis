@@ -1087,6 +1087,7 @@ describe('ClimbingMap', () => {
 			);
 
 			expect(map.bounds).toBeTruthy();
+			expect(map.bounds.options.absolutePadding).toBe(true);
 			const { top, bottom, left, right } = map.bounds.options.padding;
 			expect(top + bottom).toBeLessThan(300 - 90);
 			expect(left + right).toBeLessThan(375 - 100);
