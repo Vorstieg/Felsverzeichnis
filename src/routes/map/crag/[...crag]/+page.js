@@ -161,10 +161,13 @@ export const load = async ({ params, url, parent, fetch }) => {
 
 		const allTopoPaths = enrichTopoPaths(activeTopoDocument || topoDocument, routeCragPath);
 		const topoPaths = filterPathsForView(allTopoPaths, route, activeTopoDocument || topoDocument);
+		const summary = loader.summarize(context, loaded);
 
 		const streamDetails = async () => {
 			const details = detailsData ?? (await loader.details(context, loaded));
-			if (browser) void loader.cacheFolder(context.location.path);
+			if (browser && context.expectedHash) {
+				void loader.recordHash(context.location.path, context.expectedHash);
+			}
 			const transit = details.access?.features.find(
 				(feature) => feature.properties.kind === 'transit'
 			);
@@ -213,6 +216,12 @@ export const load = async ({ params, url, parent, fetch }) => {
 			access: accessData,
 			topoPaths,
 			topo: activeTopoDocument,
+			images: summary.images,
+			has3DTopo: routeSector ? routeSector.has3DTopo : summary.has3DTopo,
+			has2DTopo: routeSector ? routeSector.has2DTopo : summary.has2DTopo,
+			transit: summary.transit,
+			parking: summary.parking,
+			ownRoutes: summary.ownRoutes,
 			route,
 			routeId,
 			routeSector,

@@ -1,3 +1,17 @@
+const CRAG_CACHE_NAME = 'felslager-crags';
+const MISSING_TTL_MS = 5 * 60 * 1000;
+const missingByStorage = new WeakMap<CacheStorage, Map<string, number>>();
+
+function getMissingMap(cacheStorage: CacheStorage | undefined): Map<string, number> | null {
+	if (!cacheStorage || typeof cacheStorage !== 'object') return null;
+	let map = missingByStorage.get(cacheStorage);
+	if (!map) {
+		map = new Map();
+		missingByStorage.set(cacheStorage, map);
+	}
+	return map;
+}
+
 /**
  * Shared network/cache helpers for crag and topo loaders.
  */
@@ -13,37 +27,105 @@ export function createCragCache({
 	cacheStorage?: CacheStorage;
 }) {
 	const normalizePath = (path: string) => path.replace(/\/+$/, '');
+	const missingMap = useCache ? getMissingMap(cacheStorage) : null;
+	const matchOpts = { ignoreVary: true, ignoreSearch: true };
+
+	const isKnownMissing = (url: string) => {
+		const recordedAt = missingMap?.get(url);
+		if (recordedAt === undefined) return false;
+		if (Date.now() - recordedAt < MISSING_TTL_MS) return true;
+		missingMap?.delete(url);
+		return false;
+	};
+
+	const safePut = async (cache: Cache, url: string, response: Response) => {
+		try {
+			await cache.put(url, response);
+		} catch {
+			// Ignore CacheStorage quota errors.
+		}
+	};
+
+	const invalidateIfStale = async (path: string, expectedHash?: string | null) => {
+		if (!useCache || !cacheStorage || !expectedHash) return false;
+		const prefix = `${apiUrl}/${normalizePath(path)}`;
+		try {
+			const cache = await cacheStorage.open(CRAG_CACHE_NAME);
+			const cachedHashRes = await cache.match(`${prefix}/hash.txt`, { ignoreVary: true });
+			const cachedHash = cachedHashRes ? (await cachedHashRes.text()).trim() : null;
+			if (!cachedHash || cachedHash === expectedHash) return false;
+
+			for (const key of missingMap?.keys() ?? []) {
+				if (key === prefix || key.startsWith(`${prefix}/`)) missingMap?.delete(key);
+			}
+			if (typeof cache.keys === 'function' && typeof cache.delete === 'function') {
+				const requests = await cache.keys();
+				await Promise.all(
+					requests
+						.filter((req) => req.url === prefix || req.url.startsWith(`${prefix}/`))
+						.map((req) => cache.delete(req))
+				);
+			}
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
+	const recordHash = async (path: string, hash?: string | null) => {
+		if (!useCache || !cacheStorage || !hash) return;
+		try {
+			const cache = await cacheStorage.open(CRAG_CACHE_NAME);
+			await safePut(cache, `${apiUrl}/${normalizePath(path)}/hash.txt`, new Response(hash));
+		} catch {
+			// Best-effort hash marker.
+		}
+	};
 
 	const fetchJson = async (path: string): Promise<unknown> => {
 		const url = `${apiUrl}/${path}`;
-		try {
-			const response = await fetch(url);
-			if (response.ok) return (await response.json()) as unknown;
-		} catch {
-			// Offline, fall back to the cache below.
+		if (isKnownMissing(url)) return null;
+
+		if (useCache && cacheStorage) {
+			try {
+				const cache = await cacheStorage.open(CRAG_CACHE_NAME);
+				const cached = await cache.match(url, matchOpts);
+				if (cached) return (await cached.json()) as unknown;
+			} catch {
+				// Cache failures should not prevent a page from loading.
+			}
 		}
 
 		try {
-			if (useCache && cacheStorage) {
-				const cache = await cacheStorage.open('felslager-crags');
-				const cached = await cache.match(url, { ignoreVary: true, ignoreSearch: true });
-				if (cached) return (await cached.json()) as unknown;
+			const response = await fetch(url);
+			if (response.ok) {
+				missingMap?.delete(url);
+				if (useCache && cacheStorage && typeof response.clone === 'function') {
+					const cache = await cacheStorage.open(CRAG_CACHE_NAME);
+					await safePut(cache, url, response.clone());
+				}
+				return (await response.json()) as unknown;
 			}
+			if (response.status === 404) missingMap?.set(url, Date.now());
 		} catch {
-			// Cache failures should not prevent a page from loading.
+			// Offline or network error.
 		}
 
 		return null;
 	};
+
 	const cacheFiles = async (paths: string[]) => {
+		if (!cacheStorage) return;
 		try {
-			const cache = await cacheStorage.open('felslager-crags');
+			const cache = await cacheStorage.open(CRAG_CACHE_NAME);
 			await Promise.all(
 				paths.map(async (path) => {
 					try {
 						const url = `${apiUrl}/${path}`;
+						if (isKnownMissing(url) || (await cache.match(url, matchOpts))) return;
 						const response = await fetch(url);
-						if (response.ok) await cache.put(url, response);
+						if (response.ok) await safePut(cache, url, response);
+						else if (response.status === 404) missingMap?.set(url, Date.now());
 					} catch {
 						// A missing asset must not prevent caching the other dependencies.
 					}
@@ -53,62 +135,59 @@ export function createCragCache({
 			// Prefetching is best effort and must not block navigation.
 		}
 	};
-	const cacheCragFolder = async (path: string) => {
-		const cragPath = normalizePath(path);
-		try {
-			const hashRes = await fetch(`${apiUrl}/${cragPath}/hash.txt`);
-			if (!hashRes.ok) return;
-			const currentHash = (await hashRes.text()).trim();
 
-			const cache = await cacheStorage.open('felslager-crags');
-			const cachedHashRes = await cache.match(`${apiUrl}/${cragPath}/hash.txt`);
+	const cacheCragFolder = async (path: string, expectedHash?: string | null) => {
+		if (!cacheStorage) return;
+		const cragPath = normalizePath(path);
+		const prefix = `${apiUrl}/${cragPath}`;
+		try {
+			const cache = await cacheStorage.open(CRAG_CACHE_NAME);
+			const [cachedHashRes, baseDirCached] = await Promise.all([
+				cache.match(`${prefix}/hash.txt`, { ignoreVary: true }),
+				cache.match(prefix, matchOpts)
+			]);
 			const cachedHash = cachedHashRes ? (await cachedHashRes.text()).trim() : null;
-			const baseDirCached = await cache.match(`${apiUrl}/${cragPath}`);
+			let currentHash = expectedHash?.trim() || null;
+			if (!currentHash) {
+				const hashRes = await fetch(`${prefix}/hash.txt`);
+				if (!hashRes.ok) return;
+				currentHash = (await hashRes.text()).trim();
+			}
 
 			if (currentHash !== cachedHash || !baseDirCached) {
-				const indexRes = await fetch(`${apiUrl}/${cragPath}/?recursive=true`);
+				const isUpdate = cachedHash !== null && currentHash !== cachedHash;
+				const indexRes = await fetch(`${prefix}/?recursive=true`);
+				if (!indexRes.ok) return;
 				const files = (await indexRes.json()) as import('$lib/types/files').DirectoryEntry[];
-				const jsonFiles = files.filter(
-					(file) => file.type === 'file' && file.name.endsWith('.json')
-				);
-				const otherFiles = files.filter(
-					(file) => file.type === 'file' && !file.name.endsWith('.json')
-				);
+				const cacheUrl = async (url: string) => {
+					if (!isUpdate && (await cache.match(url, matchOpts))) return;
+					const res = await fetch(url);
+					if (res.ok) await safePut(cache, url, res);
+				};
 
-				await Promise.all(
-					jsonFiles.map(async (file) => {
-						const fileUrl = `${apiUrl}/${cragPath}/${file.path}`;
-						const fileRes = await fetch(fileUrl);
-						if (fileRes.ok) await cache.put(fileUrl, fileRes);
-					})
-				);
-
-				const dirsToCache = [
-					cragPath,
-					...files.filter((file) => file.type === 'dir').map((dir) => `${cragPath}/${dir.path}`)
+				const jsonUrls = files
+					.filter((file) => file.type === 'file' && file.name.endsWith('.json'))
+					.map((file) => `${prefix}/${file.path}`);
+				const dirUrls = [
+					prefix,
+					...files.filter((file) => file.type === 'dir').map((dir) => `${prefix}/${dir.path}`)
 				];
-				await Promise.all(
-					dirsToCache.map(async (dir) => {
-						const dirUrl = `${apiUrl}/${dir}`;
-						const dirRes = await fetch(dirUrl);
-						if (dirRes.ok) await cache.put(dirUrl, dirRes);
-					})
-				);
+				const otherUrls = files
+					.filter(
+						(file) =>
+							file.type === 'file' && !file.name.endsWith('.json') && file.name !== 'hash.txt'
+					)
+					.map((file) => `${prefix}/${file.path}`);
 
-				await cache.put(`${apiUrl}/${cragPath}/hash.txt`, new Response(currentHash));
-
-				Promise.all(
-					otherFiles.map(async (file) => {
-						const fileUrl = `${apiUrl}/${cragPath}/${file.path}`;
-						const fileRes = await fetch(fileUrl);
-						if (fileRes.ok) await cache.put(fileUrl, fileRes);
-					})
-				).catch(() => {});
+				await Promise.all([...jsonUrls, ...dirUrls].map(cacheUrl));
+				await safePut(cache, `${prefix}/hash.txt`, new Response(currentHash));
+				void Promise.all(otherUrls.map(cacheUrl)).catch(() => {});
 			}
 		} catch {
 			// Prefetching is best effort and must not block navigation.
 		}
 	};
+
 	const fetchEntry = async (path: string) =>
 		(await fetchJson(path)) as import('@vorstieg/fels-types/types').FelsEntry | null;
 	const fetchTopo = async (path: string) =>
@@ -122,6 +201,8 @@ export function createCragCache({
 		fetchTopo,
 		fetchDirectory,
 		fetchAccess,
+		invalidateIfStale,
+		recordHash,
 		cacheCragFolder,
 		cacheFiles,
 		normalizePath

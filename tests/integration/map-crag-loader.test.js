@@ -434,4 +434,62 @@ describe('map crag loader', () => {
 			zoom: 16
 		});
 	});
+
+	it('exposes immediate images, access coordinates, and topo flags before streamed details finish', async () => {
+		const fetchWithFiles = vi.fn(async (url) => {
+			if (url.endsWith('/areas/alpine-crag/alpine-crag.json')) return response(crag);
+			if (url.endsWith('/areas/alpine-crag/alpine-crag-access.json')) return response(access);
+			if (url.endsWith('/areas/alpine-crag/alpine-crag-topo.json')) return response(topo);
+			if (url.endsWith('/areas/alpine-crag')) {
+				return response([
+					{ type: 'file', name: 'alpine-crag.json', path: 'alpine-crag.json' },
+					{ type: 'file', name: 'alpine-crag-access.json', path: 'alpine-crag-access.json' },
+					{ type: 'file', name: 'alpine-crag-topo.json', path: 'alpine-crag-topo.json' },
+					{ type: 'file', name: 'wall.jpg', path: 'wall.jpg' },
+					{ type: 'file', name: 'alpine-crag.glb', path: 'alpine-crag.glb' }
+				]);
+			}
+			return response(null, false);
+		});
+
+		const result = await load(makeArgs(fetchWithFiles));
+		expect(result.images).toEqual([`${API}/areas/alpine-crag/wall.jpg`]);
+		expect(result.has2DTopo).toBe(true);
+		expect(result.has3DTopo).toBe(true);
+		expect(result.transit).toEqual([16.1, 48.1]);
+		expect(result.parking).toEqual([16.2, 48.2]);
+		expect(result.ownRoutes).toHaveLength(1);
+		await result.streamed.details;
+	});
+
+	it('skips topo and access fetches when an authoritative directory listing omits them and does not recursively cache areas', async () => {
+		const areaEntry = {
+			...crag,
+			properties: { id: 'wienerwald', kind: 'area', name: 'Wienerwald' }
+		};
+		const fetchArea = vi.fn(async (url) => {
+			if (url === `${API}/austria/wienerwald/wienerwald.json`) return response(areaEntry);
+			if (url === `${API}/austria/wienerwald`) {
+				return response([
+					{ type: 'file', name: 'wienerwald.json', path: 'wienerwald.json' },
+					{ type: 'file', name: 'hash.txt', path: 'hash.txt' }
+				]);
+			}
+			return response(null, false);
+		});
+
+		const result = await load({
+			...makeArgs(fetchArea, { crag: 'austria/wienerwald' }),
+			parent: async () => ({
+				locations: [{ entry: areaEntry, path: 'austria/wienerwald' }],
+				allLocations: [{ entry: areaEntry, path: 'austria/wienerwald' }]
+			})
+		});
+		await result.streamed.details;
+
+		const requestedUrls = fetchArea.mock.calls.map(([url]) => url);
+		expect(requestedUrls).not.toContain(`${API}/austria/wienerwald/wienerwald-topo.json`);
+		expect(requestedUrls).not.toContain(`${API}/austria/wienerwald/wienerwald-access.json`);
+		expect(requestedUrls).not.toContain(`${API}/austria/wienerwald/?recursive=true`);
+	});
 });

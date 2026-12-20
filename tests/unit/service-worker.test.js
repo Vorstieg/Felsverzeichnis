@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerServiceWorker } from '../../src/lib/service-worker-runtime.js';
 
@@ -16,19 +16,22 @@ function makeCache() {
 	};
 }
 
-async function loadWorker() {
+async function loadWorker(overrides = {}) {
 	const listeners = new Map();
 	const scope = {
+		location: { origin: 'https://example.test' },
 		addEventListener: vi.fn((type, handler) => listeners.set(type, handler)),
 		skipWaiting: vi.fn(),
-		clients: { claim: vi.fn() }
+		clients: { claim: vi.fn() },
+		...overrides.scope
 	};
 	registerServiceWorker(scope, {
 		build: ['/app.js'],
 		files: ['/icon.svg'],
 		version: 'test',
 		cacheStorage: globalThis.caches,
-		fetcher: globalThis.fetch
+		fetcher: globalThis.fetch,
+		...overrides.options
 	});
 	return { listeners, scope };
 }
@@ -50,13 +53,15 @@ function event(request) {
 describe('service worker', () => {
 	let cachesByName;
 	let cache;
+	let cragCache;
 
 	beforeEach(() => {
 		vi.restoreAllMocks();
 		cache = makeCache();
+		cragCache = makeCache();
 		cachesByName = new Map([
 			['cache-test', cache],
-			['felslager-crags', makeCache()],
+			['felslager-crags', cragCache],
 			['old-cache', makeCache()]
 		]);
 		vi.stubGlobal('caches', {
@@ -71,6 +76,10 @@ describe('service worker', () => {
 				return undefined;
 			})
 		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
 	});
 
 	it('caches install assets and tolerates an individual asset failure', async () => {
@@ -88,6 +97,32 @@ describe('service worker', () => {
 		expect(scope.skipWaiting).toHaveBeenCalled();
 	});
 
+	it('excludes heavy and non-essential static assets from install precaching', async () => {
+		const { listeners } = await loadWorker({
+			options: {
+				files: [
+					'/icon.svg',
+					'/guides/felsstudio/02-bischofsmuetze.png',
+					'/3dtiles/efeugrat/lod0.b3dm',
+					'/banner.png',
+					'/convert.bash',
+					'/ruine-dürnstein-transformed.glb'
+				]
+			}
+		});
+		const install = event();
+		listeners.get('install')(install);
+		await install.waitUntil.mock.calls[0][0];
+
+		expect(cache.add).toHaveBeenCalledWith('/app.js');
+		expect(cache.add).toHaveBeenCalledWith('/icon.svg');
+		expect(cache.add).not.toHaveBeenCalledWith('/guides/felsstudio/02-bischofsmuetze.png');
+		expect(cache.add).not.toHaveBeenCalledWith('/3dtiles/efeugrat/lod0.b3dm');
+		expect(cache.add).not.toHaveBeenCalledWith('/banner.png');
+		expect(cache.add).not.toHaveBeenCalledWith('/convert.bash');
+		expect(cache.add).not.toHaveBeenCalledWith('/ruine-dürnstein-transformed.glb');
+	});
+
 	it('deletes old caches but preserves the app and crag caches', async () => {
 		const { listeners, scope } = await loadWorker();
 		const activate = event();
@@ -100,28 +135,74 @@ describe('service worker', () => {
 		expect(scope.clients.claim).toHaveBeenCalled();
 	});
 
-	it('uses cache-first behavior for API requests', async () => {
+	it('uses cache-first behavior for API requests and populates felslager-crags on miss', async () => {
+		const fetchMock = vi.fn(async () => new Response('fresh api', { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
 		const { listeners } = await loadWorker();
-		const request = new Request('https://example.test/api/fs/areas/a.json');
-		cache.entries.set(request.url, new Response('cached api'));
-		const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+		const request = new Request('https://lager.example.test/api/fs/areas/a.json');
+		const firstEvent = event(request);
+		listeners.get('fetch')(firstEvent);
+		expect(await (await firstEvent.responsePromise).text()).toBe('fresh api');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(cragCache.entries.has(request.url)).toBe(true);
+
+		const secondEvent = event(request);
+		listeners.get('fetch')(secondEvent);
+		expect(await (await secondEvent.responsePromise).text()).toBe('fresh api');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('always checks network for hash.txt so cached crags can detect updates', async () => {
+		const request = new Request('https://lager.example.test/api/fs/areas/a/hash.txt');
+		cragCache.entries.set(request.url, new Response('old-hash'));
+		const fetchMock = vi.fn(async () => new Response('new-hash', { status: 200 }));
+		vi.stubGlobal('fetch', fetchMock);
+
+		const { listeners } = await loadWorker();
 		const fetchEvent = event(request);
 		listeners.get('fetch')(fetchEvent);
 
-		expect(await fetchEvent.responsePromise).toBeInstanceOf(Response);
-		expect(await (await fetchEvent.responsePromise).text()).toBe('cached api');
-		expect(fetchSpy).not.toHaveBeenCalled();
+		expect(await (await fetchEvent.responsePromise).text()).toBe('new-hash');
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('caches fels-layer.json on network fetch and falls back to cache offline', async () => {
+		const request = new Request('https://lager.example.test/api/fs/fels-layer.json');
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce(new Response('{"features":[]}', { status: 200 }))
+			.mockRejectedValueOnce(new Error('offline'));
+		vi.stubGlobal('fetch', fetchMock);
+
+		const { listeners } = await loadWorker();
+		const onlineEvent = event(request);
+		listeners.get('fetch')(onlineEvent);
+		expect(await (await onlineEvent.responsePromise).text()).toBe('{"features":[]}');
+		expect(cragCache.entries.has(request.url)).toBe(true);
+
+		const offlineEvent = event(request);
+		listeners.get('fetch')(offlineEvent);
+		expect(await (await offlineEvent.responsePromise).text()).toBe('{"features":[]}');
 	});
 
 	it('falls back to cached app responses when the network fails', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 		const { listeners } = await loadWorker();
 		const request = new Request('https://example.test/map');
 		cache.entries.set(request.url, new Response('cached page'));
-		vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
 		const fetchEvent = event(request);
 		listeners.get('fetch')(fetchEvent);
 
 		expect(await (await fetchEvent.responsePromise).text()).toBe('cached page');
+	});
+
+	it('ignores third-party non-API requests such as map tiles', async () => {
+		const { listeners } = await loadWorker();
+		const fetchEvent = event(new Request('https://api.maptiler.com/tiles/v3/10/558/355.pbf'));
+		listeners.get('fetch')(fetchEvent);
+
+		expect(fetchEvent.respondWith).not.toHaveBeenCalled();
 	});
 
 	it('does not intercept non-GET requests', async () => {

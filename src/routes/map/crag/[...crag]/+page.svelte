@@ -197,18 +197,18 @@
 	let type = $derived(data.currentData?.properties?.type);
 	let topo = $derived(data.currentData?.properties?.topo);
 	let breadcrumbParts = $derived(data.currentLocation.getFolder().split('/').filter(Boolean));
-	let topoJson = $derived(details?.topoJson);
-	let transit = $derived(details?.transit);
-	let parking = $derived(details?.parking);
-	let has3DTopo = $derived(details?.has3DTopo);
-	let gradeRoutes = $derived(details?.gradeRoutes);
+	let topoJson = $derived(details?.topoJson ?? data.topo);
+	let transit = $derived(details?.transit ?? data.transit);
+	let parking = $derived(details?.parking ?? data.parking);
+	let has3DTopo = $derived(details?.has3DTopo ?? data.has3DTopo);
+	let gradeRoutes = $derived(details?.gradeRoutes ?? data.ownRoutes);
 	let accessTracks = $derived(getAccessTracks(data.access));
 	let fallbackAccessTracks = $derived(accessTracks);
 
-	let has2DTopo = $derived(details?.has2DTopo);
+	let has2DTopo = $derived(details?.has2DTopo ?? data.has2DTopo);
 	let tags = $derived(data.currentData?.properties?.tags?.filter((tag) => tag != null));
 	let equipment = $derived(data.currentData.properties.equipment);
-	let images = $derived(details?.images);
+	let images = $derived(details?.images ?? data.images);
 	let validationPromptVisible = $state(false);
 	let studioEditUrl = $derived(
 		['crag', 'sector'].includes(data.currentData.properties.kind)

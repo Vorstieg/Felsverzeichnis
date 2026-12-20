@@ -5,7 +5,7 @@
 	import * as maplibregl from 'maplibre-gl';
 	import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 	import 'maplibre-gl/dist/maplibre-gl.css';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { viaFerrataTilesUrl } from '$lib/config';
 	import { registerCustomTiles, transformTileRequest } from '$lib/assets/js/custom-tiles.js';
 	import { goto } from '$app/navigation';
@@ -986,8 +986,11 @@
 		}
 	}
 
+	let placesData = $derived(createPlacesData(locations));
+	let lastPlacesData: ReturnType<typeof createPlacesData> | null = null;
+
 	function getPlacesData() {
-		return createPlacesData(locations);
+		return placesData;
 	}
 
 	const LAYER_ORDER = [
@@ -1015,7 +1018,9 @@
 
 	function addPlacesLayers() {
 		if (!map.getSource('places')) {
-			map.addSource('places', { type: 'geojson', cluster: false, data: getPlacesData() });
+			const data = getPlacesData();
+			map.addSource('places', { type: 'geojson', cluster: false, data });
+			lastPlacesData = data;
 		}
 		addLayerInOrder(areaFillLayer);
 		addLayerInOrder(areaSelectedCasingLayer);
@@ -1153,12 +1158,13 @@
 	}
 
 	$effect(() => {
-		const placesData = getPlacesData();
+		const data = placesData;
 		if (!map || !mapReady) return;
 		const source = map.getSource<GeoJSONSource>('places');
-		if (source) {
-			source.setData(placesData);
-			updateSelectionStyle($page.params.crag || '');
+		if (source && data !== lastPlacesData) {
+			source.setData(data);
+			lastPlacesData = data;
+			updateSelectionStyle(untrack(() => $page.params.crag || ''));
 		}
 	});
 
