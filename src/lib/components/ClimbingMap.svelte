@@ -6,7 +6,7 @@
 	import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { onMount, untrack } from 'svelte';
-	import { viaFerrataTilesUrl } from '$lib/config';
+	import { fsApiUrl, viaFerrataTilesUrl } from '$lib/config';
 	import { registerCustomTiles, transformTileRequest } from '$lib/assets/js/custom-tiles.js';
 	import { goto } from '$app/navigation';
 	import { slowRasterTileDecay } from '$lib/assets/js/map-raster-lod.js';
@@ -23,6 +23,11 @@
 		pickDeepestFeature,
 		selectionExpression
 	} from '$lib/assets/js/climbing-map-utils.js';
+	import {
+		build3DTilesetEntriesFromLocations,
+		MAP_3D_TILES_LAYER_ID
+	} from '$lib/assets/js/map-3d-tiles-layer';
+	import Map3DTilesOverlay from '$lib/components/Map3DTilesOverlay.svelte';
 
 	import type {
 		LayerSpecification,
@@ -34,11 +39,13 @@
 	} from 'maplibre-gl';
 	import type { FelsLocation } from '$lib/types/files';
 	import type { AccessCollection, MapCameraTarget, MapFocusTarget } from '$lib/types/application';
-	import type { PathFeature } from '@vorstieg/fels-types/types';
+	import type { FelsTopoDocument, PathFeature } from '@vorstieg/fels-types/types';
 	let {
 		locations = [],
 		access = null,
 		topoPaths = [],
+		topo = null,
+		cragPathUrl = null,
 		accessKey = '',
 		topoPathsKey = '',
 		cameraTarget = null,
@@ -49,6 +56,8 @@
 		locations?: FelsLocation[];
 		access?: AccessCollection | null;
 		topoPaths?: PathFeature[];
+		topo?: FelsTopoDocument | null;
+		cragPathUrl?: string | null;
 		accessKey?: string;
 		topoPathsKey?: string;
 		cameraTarget?: MapCameraTarget | null;
@@ -58,10 +67,20 @@
 	} = $props();
 
 	let mapElement: HTMLDivElement;
-	let map: maplibregl.Map;
+	let map = $state.raw<maplibregl.Map>()!;
 	let mapReady = $state(false);
+	let mapStyleReady = $state(false);
+	let activeMapStyle = $state<'terrain' | 'transport' | 'satellite'>('terrain');
+	let is3DMapStyle = $derived(activeMapStyle === 'satellite');
 	let tileLayerMenuOpen = $state(false);
 	let isTouchStyleMenu = false;
+	let tiles3DOverlay = $state<
+		| {
+				handleMapClick: (point: { x: number; y: number }, routeOnly?: boolean) => boolean;
+				focusRoute: (routeId: string | number, targetCragPath?: string | null) => boolean;
+		  }
+		| undefined
+	>(undefined);
 	let currentPathname = $derived($navigating?.to?.url?.pathname ?? $page.url.pathname);
 	let detailsShown = $derived(
 		currentPathname !== base + '/map' && currentPathname !== base + '/map/'
@@ -533,12 +552,12 @@
 				initialHashCamera?.center ??
 				(cameraTarget?.type === 'center' ? cameraTarget.center : [16.0, 48.0]),
 			bearing: initialHashCamera?.bearing ?? 0,
-			pitch: initialHashCamera?.pitch ?? 0,
+			pitch: 0,
 			hash: false,
 			style: base + '/terrain.json',
 			transformRequest: (url) => transformTileRequest(url, viaFerrataTilesUrl),
-			maxZoom: 18,
-			maxPitch: 75
+			maxZoom: 23,
+			maxPitch: 0
 		});
 		if (import.meta.env.DEV && typeof window !== 'undefined') window.__climbingMap = map;
 
@@ -610,8 +629,23 @@
 		const isHandled = (originalEvent: unknown) =>
 			Boolean((originalEvent as Record<string, boolean> | undefined)?._felsHandled);
 
+		const tryHandle3DClick = (
+			e: { point?: maplibregl.PointLike | { x: number; y: number }; originalEvent?: unknown },
+			routeOnly = false
+		) => {
+			if (!is3DMapStyle || isHandled(e.originalEvent)) return false;
+			const pt = e?.point as { x?: number; y?: number } | undefined;
+			if (!pt || typeof pt.x !== 'number' || typeof pt.y !== 'number') return false;
+			if (tiles3DOverlay?.handleMapClick({ x: pt.x, y: pt.y }, routeOnly)) {
+				markHandled(e.originalEvent);
+				return true;
+			}
+			return false;
+		};
+
 		map.on('click', 'places', (e) => {
 			if (isHandled(e.originalEvent) || map.getZoom() < 12.0) return;
+			if (tryHandle3DClick(e, true)) return;
 			const feature = pickDeepestFeature(e.features);
 			if (!feature) return;
 			markHandled(e.originalEvent);
@@ -619,6 +653,7 @@
 		});
 
 		map.on('load', async () => {
+			mapStyleReady = true;
 			await drawLayers();
 			applyCameraTarget();
 			updateSelectionStyle($page.params.crag || '');
@@ -626,6 +661,7 @@
 			slowRasterTileDecay(map);
 		});
 		map.on('style.load', async () => {
+			mapStyleReady = true;
 			if (map.getSource('places')) {
 				return; // Places already exists, meaning this is not a fresh style load that wiped our sources
 			}
@@ -685,6 +721,7 @@
 
 		map.on('click', topoPathLayerIds, (e) => {
 			if (isHandled(e.originalEvent)) return;
+			if (tryHandle3DClick(e, true)) return;
 			const feature = e.features?.[0];
 			const properties = feature?.properties as
 				{ routeId?: string; targetPath?: string } | undefined;
@@ -708,9 +745,11 @@
 			sameTierLayers?: string[]
 		) => {
 			if (isHandled(e.originalEvent)) return;
+			if (tryHandle3DClick(e, true)) return;
 			if (hasClickableMarkerAt(e.point) || hasRenderedFeatures(e.point, higherPriorityLayers)) {
 				return;
 			}
+			if (tryHandle3DClick(e, false)) return;
 			const candidates = [
 				...(e.features ?? []),
 				...(e.point && sameTierLayers && map.queryRenderedFeatures
@@ -787,8 +826,54 @@
 			handlePolygonClick(e, areaHigherLayers, areaPolygonLayerIds)
 		);
 
+		map.on('click', (e: { point?: { x: number; y: number }; originalEvent?: unknown }) => {
+			tryHandle3DClick(e, false);
+		});
+
 		window.addEventListener('crag-review:focus-map-target', handleFocusMapTarget);
 	});
+
+	function isNearCenter(target: [number, number], maxDeg = 0.03) {
+		if (!map || typeof map.getCenter !== 'function') return false;
+		const current = map.getCenter();
+		if (!current) return false;
+		return (
+			Math.abs(current.lng - target[0]) <= maxDeg && Math.abs(current.lat - target[1]) <= maxDeg
+		);
+	}
+
+	function moveToCamera(options: {
+		center: [number, number];
+		zoom: number;
+		pitch?: number;
+		bearing?: number;
+		padding: Required<PaddingOptions>;
+		duration?: number;
+	}) {
+		const duration = options.duration ?? 900;
+		startManualPan(duration);
+		// Use easeTo when already near the target so MapLibre never arcs high into the sky
+		if (isNearCenter(options.center)) {
+			map.easeTo({
+				center: options.center,
+				zoom: options.zoom,
+				...(options.pitch !== undefined ? { pitch: options.pitch } : {}),
+				...(options.bearing !== undefined ? { bearing: options.bearing } : {}),
+				padding: options.padding,
+				duration
+			});
+		} else {
+			map.flyTo({
+				center: options.center,
+				zoom: options.zoom,
+				...(options.pitch !== undefined ? { pitch: options.pitch } : {}),
+				...(options.bearing !== undefined ? { bearing: options.bearing } : {}),
+				padding: options.padding,
+				curve: 1,
+				duration
+			});
+		}
+	}
 
 	let isManuallyPanning = false;
 	let manualPanTimer: ReturnType<typeof setTimeout> | null = null;
@@ -876,6 +961,8 @@
 			map.flyTo({
 				center: target.center,
 				zoom: target.zoom ?? 16,
+				...(target.pitch !== undefined ? { pitch: target.pitch } : {}),
+				...(target.bearing !== undefined ? { bearing: target.bearing } : {}),
 				padding: getMapPadding(),
 				duration: 1200
 			});
@@ -1006,11 +1093,20 @@
 		'topo-paths-selected-glow',
 		'topo-paths-selected-casing',
 		'topo-paths-selected',
+		MAP_3D_TILES_LAYER_ID,
+		'satellite-road-labels',
+		'satellite-peak-labels',
+		'satellite-place-labels',
 		'access-dots',
 		'places-dots',
 		'access-points',
-		'places'
+		'places',
+		'route-dots-selected',
+		'route-dots',
+		'route-dots-labels'
 	];
+
+	let catalog3DEntries = $derived(build3DTilesetEntriesFromLocations(locations, fsApiUrl));
 
 	function addPlacesLayers() {
 		if (!map.getSource('places')) {
@@ -1078,7 +1174,7 @@
 	}
 
 	function syncSelectedRouteHighlight() {
-		if (!map || !mapReady) return;
+		if (!map || !mapStyleReady) return;
 		const filter = getSelectedRouteFilter();
 		if (map.getLayer('topo-paths-selected-glow')) {
 			map.setFilter('topo-paths-selected-glow', filter);
@@ -1174,7 +1270,7 @@
 	$effect(() => {
 		selectedRouteId;
 		selectedRouteParentId;
-		if (!mapReady) return;
+		if (!map || !mapStyleReady) return;
 		syncSelectedRouteHighlight();
 	});
 
@@ -1199,6 +1295,8 @@
 
 	$effect(() => {
 		const selectedPath = $page.params.crag || '';
+		is3DMapStyle;
+		cragPathUrl;
 		updateSelectionStyle(selectedPath);
 
 		let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1210,6 +1308,30 @@
 			if (timer) clearTimeout(timer);
 		};
 	});
+
+	function getHidden3DPolygonPaths(): string[] {
+		if (!is3DMapStyle) return [];
+		const paths = new Set<string>();
+		for (const entry of catalog3DEntries) {
+			paths.add(entry.cragPath);
+			const lastSlash = entry.cragPath.lastIndexOf('/');
+			if (lastSlash > 0) {
+				const parentPath = entry.cragPath.slice(0, lastSlash);
+				if (
+					locations.some((loc) => loc.path === parentPath && loc.entry?.properties?.kind === 'crag')
+				) {
+					paths.add(parentPath);
+				}
+			}
+		}
+		return [...paths];
+	}
+
+	function hide3DModelPolygons(filter: ExpressionSpecification): ExpressionSpecification {
+		const hiddenPaths = getHidden3DPolygonPaths();
+		if (hiddenPaths.length === 0) return filter;
+		return ['all', filter, ['!', ['in', ['get', 'filePath'], ['literal', hiddenPaths]]]];
+	}
 
 	function updateSelectionStyle(selectedPath: string) {
 		if (!map) return;
@@ -1230,22 +1352,22 @@
 
 		if (!selectedPath) {
 			setLayerFilter('places', defaultPlacesFilter);
-			setLayerFilter('crag-fill', defaultCragFilter);
+			setLayerFilter('crag-fill', hide3DModelPolygons(defaultCragFilter));
 			setLayerFilter('crag-selected-casing', [
 				'all',
 				['==', ['geometry-type'], 'Polygon'],
 				['==', ['get', 'kind'], 'crag'],
 				['==', ['get', 'filePath'], '']
 			]);
-			setLayerFilter('crag-line', defaultCragFilter);
-			setLayerFilter('sector-fill', defaultSectorFilter);
+			setLayerFilter('crag-line', hide3DModelPolygons(defaultCragFilter));
+			setLayerFilter('sector-fill', hide3DModelPolygons(defaultSectorFilter));
 			setLayerFilter('sector-selected-casing', [
 				'all',
 				['==', ['geometry-type'], 'Polygon'],
 				['==', ['get', 'kind'], 'sector'],
 				['==', ['get', 'filePath'], '']
 			]);
-			setLayerFilter('sector-line', defaultSectorFilter);
+			setLayerFilter('sector-line', hide3DModelPolygons(defaultSectorFilter));
 			setLayerFilter('area-fill', defaultAreaFilter);
 			setLayerFilter('area-selected-casing', defaultAreaFilter);
 			setLayerFilter('area-line', defaultAreaFilter);
@@ -1304,38 +1426,50 @@
 			['any', isExactMatch, ['!=', ['get', 'kind'], 'sector'], ['>=', ['zoom'], 16]]
 		]);
 
-		setLayerFilter('crag-fill', [
-			'all',
-			['==', ['geometry-type'], 'Polygon'],
-			['==', ['get', 'kind'], 'crag'],
-			['any', isSelected, ['>=', ['zoom'], 13.5]]
-		]);
-		setLayerFilter('crag-selected-casing', [
-			'all',
-			['==', ['geometry-type'], 'Polygon'],
-			['==', ['get', 'kind'], 'crag'],
-			isPolygonExactMatch
-		]);
-		setLayerFilter('crag-line', [
-			'all',
-			['==', ['geometry-type'], 'Polygon'],
-			['==', ['get', 'kind'], 'crag'],
-			['any', isSelected, ['>=', ['zoom'], 13.5]]
-		]);
+		setLayerFilter(
+			'crag-fill',
+			hide3DModelPolygons([
+				'all',
+				['==', ['geometry-type'], 'Polygon'],
+				['==', ['get', 'kind'], 'crag'],
+				['any', isSelected, ['>=', ['zoom'], 13.5]]
+			])
+		);
+		setLayerFilter(
+			'crag-selected-casing',
+			hide3DModelPolygons([
+				'all',
+				['==', ['geometry-type'], 'Polygon'],
+				['==', ['get', 'kind'], 'crag'],
+				isPolygonExactMatch
+			])
+		);
+		setLayerFilter(
+			'crag-line',
+			hide3DModelPolygons([
+				'all',
+				['==', ['geometry-type'], 'Polygon'],
+				['==', ['get', 'kind'], 'crag'],
+				['any', isSelected, ['>=', ['zoom'], 13.5]]
+			])
+		);
 
-		const sectorSelectionFilter: ExpressionSpecification = [
+		const sectorSelectionFilter: ExpressionSpecification = hide3DModelPolygons([
 			'all',
 			['==', ['geometry-type'], 'Polygon'],
 			['==', ['get', 'kind'], 'sector'],
 			['any', isSelected, ['>=', ['zoom'], 16]]
-		];
-		setLayerFilter('sector-fill', sectorSelectionFilter);
-		setLayerFilter('sector-selected-casing', [
-			'all',
-			['==', ['geometry-type'], 'Polygon'],
-			['==', ['get', 'kind'], 'sector'],
-			isPolygonExactMatch
 		]);
+		setLayerFilter('sector-fill', sectorSelectionFilter);
+		setLayerFilter(
+			'sector-selected-casing',
+			hide3DModelPolygons([
+				'all',
+				['==', ['geometry-type'], 'Polygon'],
+				['==', ['get', 'kind'], 'sector'],
+				isPolygonExactMatch
+			])
+		);
 		setLayerFilter('sector-line', sectorSelectionFilter);
 
 		const isEntryOrDirectChild: ExpressionSpecification = [
@@ -1510,16 +1644,37 @@
 			});
 		} else if (cameraTarget.type === 'center') {
 			lastTargetBounds = null;
-			if (isTargetVisibleAndZoomed(cameraTarget.center, uiPadding, cameraTarget.zoom)) {
+			const activePath = cragPathUrl || ($page.params.crag ?? '');
+			if (
+				is3DMapStyle &&
+				selectedRouteId &&
+				tiles3DOverlay?.focusRoute(selectedRouteId, activePath)
+			) {
+				return;
+			}
+			const has3DPerspective =
+				is3DMapStyle && (cameraTarget.pitch !== undefined || cameraTarget.bearing !== undefined);
+			const targetZoom = is3DMapStyle
+				? has3DPerspective
+					? cameraTarget.zoom
+					: Math.max(map.getZoom(), cameraTarget.zoom)
+				: Math.max(map.getZoom(), Math.min(cameraTarget.zoom, 18.5));
+			if (
+				!has3DPerspective &&
+				isTargetVisibleAndZoomed(cameraTarget.center, uiPadding, targetZoom)
+			) {
 				return;
 			}
 
-			startManualPan(1200);
-			map.flyTo({
-				center: [cameraTarget.center[0] + 0.00001, cameraTarget.center[1]],
-				zoom: Math.max(map.getZoom(), cameraTarget.zoom),
+			moveToCamera({
+				center: has3DPerspective
+					? cameraTarget.center
+					: [cameraTarget.center[0] + 0.00001, cameraTarget.center[1]],
+				zoom: targetZoom,
+				pitch: is3DMapStyle ? cameraTarget.pitch : 0,
+				bearing: is3DMapStyle ? cameraTarget.bearing : undefined,
 				padding: uiPadding,
-				duration: 1200
+				duration: has3DPerspective ? 900 : 1200
 			});
 		}
 	}
@@ -1536,19 +1691,30 @@
 	}
 
 	function setTransportTileLayer() {
+		activeMapStyle = 'transport';
 		mapReady = false;
+		mapStyleReady = false;
+		map.setMaxPitch?.(0);
+		map.easeTo?.({ pitch: 0, bearing: 0, duration: 250 });
 		map.setStyle(base + '/transport.json');
 		tileLayerMenuOpen = false;
 	}
 
 	function setSatelliteTileLayer() {
+		activeMapStyle = 'satellite';
 		mapReady = false;
+		mapStyleReady = false;
+		map.setMaxPitch?.(75);
 		map.setStyle(base + '/satellite.json');
 		tileLayerMenuOpen = false;
 	}
 
 	function setTerrainTileLayer() {
+		activeMapStyle = 'terrain';
 		mapReady = false;
+		mapStyleReady = false;
+		map.setMaxPitch?.(0);
+		map.easeTo?.({ pitch: 0, bearing: 0, duration: 250 });
 		map.setStyle(base + '/terrain.json');
 		tileLayerMenuOpen = false;
 	}
@@ -1561,6 +1727,27 @@
 	bind:this={mapElement}
 	style="--dropdown-offset: {$searchSuggestionsActive > 0 ? $searchSuggestionsActive + 16 : 0}px;"
 ></div>
+
+<Map3DTilesOverlay
+	bind:this={tiles3DOverlay}
+	map={mapStyleReady ? map : null}
+	enabled={is3DMapStyle && mapStyleReady}
+	hidden={isHidden}
+	entries={catalog3DEntries}
+	activeCragPath={cragPathUrl || ($page.params.crag ?? '')}
+	{topo}
+	{selectedRouteId}
+	{selectedRouteParentId}
+	{addLayerInOrder}
+	getPadding={getMapPadding}
+	onMoveCamera={moveToCamera}
+	onSelectRoute={(cleanPath: string, routeId: string) =>
+		goto(`${base}/map/crag/${cleanPath}/${routeId}`)}
+	onSelectCrag={(cleanPath: string, coords: [number, number]) => {
+		updateSelectionStyle(cleanPath);
+		void openPlace(cleanPath, coords);
+	}}
+/>
 <div
 	class="style-selector-btn fixed right-4 z-[1000] flex flex-col items-center gap-2 transition-opacity duration-300 sm:right-auto sm:left-8 {isHidden
 		? 'pointer-events-none opacity-0'

@@ -54,7 +54,13 @@ export interface CameraAnimation {
 	duration: number;
 }
 export type MapCameraTarget =
-	| { type: 'center'; center: [number, number]; zoom: number }
+	| {
+			type: 'center';
+			center: [number, number];
+			zoom: number;
+			pitch?: number;
+			bearing?: number;
+	  }
 	| {
 			type: 'bounds';
 			bounds: [[number, number], [number, number]];
@@ -64,6 +70,8 @@ export type MapCameraTarget =
 export interface MapFocusTarget {
 	center?: [number, number];
 	zoom?: number;
+	pitch?: number;
+	bearing?: number;
 	path?: string;
 	bounds?: [[number, number], [number, number]];
 	padding?: number;

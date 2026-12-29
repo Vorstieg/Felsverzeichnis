@@ -4,12 +4,13 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { registerCustomTiles, transformTileRequest } from '$lib/assets/js/custom-tiles.js';
 
 describe('custom OSM tiles', () => {
-	it('registers one protocol shared across map instances', () => {
+	it('registers pmtiles and carved-dem protocols once across map instances', () => {
 		const maplibre = { addProtocol: vi.fn() };
 		registerCustomTiles(maplibre);
 		registerCustomTiles(maplibre);
-		expect(maplibre.addProtocol).toHaveBeenCalledTimes(1);
+		expect(maplibre.addProtocol).toHaveBeenCalledTimes(2);
 		expect(maplibre.addProtocol).toHaveBeenCalledWith('pmtiles', expect.any(Function));
+		expect(maplibre.addProtocol).toHaveBeenCalledWith('carved-dem', expect.any(Function));
 	});
 
 	it('uses the configured backend for metadata and tile requests', () => {
@@ -35,4 +36,15 @@ describe('custom OSM tiles', () => {
 			);
 		});
 	}
+
+	it('satellite style is valid, uses carved-dem terrain, and groups draped layers before symbols', () => {
+		const style = JSON.parse(readFileSync('static/satellite.json', 'utf8'));
+		expect(validateStyleMin(style)).toEqual([]);
+		expect(style.sources.globalTerrainSource.tiles[0]).toMatch(/^carved-dem:\/\//);
+		const firstSymbolIdx = style.layers.findIndex((layer) => layer.type === 'symbol');
+		const lastLineOrRasterIdx = style.layers.findLastIndex(
+			(layer) => layer.type === 'line' || layer.type === 'raster'
+		);
+		expect(firstSymbolIdx).toBeGreaterThan(lastLineOrRasterIdx);
+	});
 });

@@ -9,6 +9,7 @@ import {
 import { getPreferredClimbingType } from '$lib/assets/js/climbing-map-utils.js';
 import { getGeometryBounds } from '$lib/assets/js/map-camera.js';
 import { createEntryLoader } from '$lib/assets/js/entry-loader';
+import { calculate3DRouteCameraTarget } from '$lib/assets/js/map-3d-tiles-layer';
 import fetchCrags from '$lib/assets/js/fetchCrags';
 
 /** @satisfies {import('./$types').PageLoad} */
@@ -228,6 +229,28 @@ export const load = async ({ params, url, parent, fetch }) => {
 			rockType,
 			cameraTarget: (() => {
 				if (route) {
+					// For 3D routes on photogrammetry cliff models, calculate the optimal 3D perspective camera target
+					if (
+						Array.isArray(route.points3D) &&
+						route.points3D.length >= 2 &&
+						activeTopoDocument?.coordinates
+					) {
+						const target3D = calculate3DRouteCameraTarget(
+							/** @type {[number, number, number][]} */ (route.points3D),
+							/** @type {[number, number, number] | undefined} */ (route.orientation3D),
+							activeTopoDocument.coordinates
+						);
+						if (target3D) {
+							return {
+								type: /** @type {const} */ ('center'),
+								center: target3D.center,
+								zoom: target3D.zoom,
+								pitch: target3D.pitch,
+								bearing: target3D.bearing
+							};
+						}
+					}
+
 					// For routes with main GPX track(s), calculate bounds strictly from main/variant climbing lines,
 					// NOT from approach or descent trails (which can span kilometers away into the valley).
 					const mainBounds = topoPaths

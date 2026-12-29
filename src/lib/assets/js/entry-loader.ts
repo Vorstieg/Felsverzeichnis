@@ -137,7 +137,9 @@ export function createEntryLoader(options: Parameters<typeof createCragCache>[0]
 				)
 				.map((file) => `${options.apiUrl}/${location.path}/${file.name}`),
 			has3DTopo: directory.some(
-				(file) => file.type === 'file' && file.name === context.paths.getGlbName()
+				(file) =>
+					file.type === 'file' &&
+					(file.name === context.paths.getGlbName() || file.name === 'tileset.json')
 			),
 			has2DTopo: has2DTopo(topo),
 			transit: transit?.geometry.type === 'Point' ? transit.geometry.coordinates : undefined,
@@ -166,14 +168,15 @@ export function createEntryLoader(options: Parameters<typeof createCragCache>[0]
 						sectorName: child.entry.properties.name,
 						topo: document,
 						has3DTopo: files.some(
-							(file) => file.type === 'file' && file.name === childPaths.getGlbName()
+							(file) =>
+								file.type === 'file' &&
+								(file.name === childPaths.getGlbName() || file.name === 'tileset.json')
 						),
 						has2DTopo: has2DTopo(document)
 					};
 				})
 			)
 		).filter((child) => child.topo || child.has3DTopo);
-
 		const childRoutes: RouteSummary[] = childTopos.flatMap((child) =>
 			(child.topo?.routes ?? []).map((route) => ({
 				...route,

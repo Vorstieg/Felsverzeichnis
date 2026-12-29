@@ -1,4 +1,5 @@
 import { Protocol } from 'pmtiles';
+import { createCarvedDemProtocol } from './dem-carve';
 
 const archiveUrl = 'https://lager.felsverzeichnis.at/api/tiles/via-ferrata.pmtiles';
 let registered = false;
@@ -9,6 +10,7 @@ let registered = false;
 export function registerCustomTiles(maplibre) {
 	if (registered) return;
 	maplibre.addProtocol('pmtiles', new Protocol().tile);
+	maplibre.addProtocol('carved-dem', createCarvedDemProtocol());
 	registered = true;
 }
 
