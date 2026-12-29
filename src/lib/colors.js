@@ -34,6 +34,14 @@ export const colors = Object.freeze({
 		'alpine-tour': '#8b5cf6',
 		'via-ferrata': '#ec4899'
 	}),
+	routeTypeLabels: Object.freeze({
+		'sports-climbing': '#1d4ed8',
+		'multi-pitch': '#047857',
+		bouldering: '#c2410c',
+		trad: '#b91c1c',
+		'alpine-tour': '#6d28d9',
+		'via-ferrata': '#be185d'
+	}),
 	gpxRoles: Object.freeze({
 		main: '#8b5cf6',
 		approach: '#eab308',

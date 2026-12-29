@@ -44,7 +44,7 @@
 				"visibility": "visible"
 			},
 			"paint": {
-				"background-color": "hsl(140, 40%, 90%)"
+				"background-color": "hsl(105, 24%, 92%)"
 			}
 		},
 		{
@@ -74,7 +74,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(130, 40%, 88%)",
+				"fill-color": "hsl(100, 28%, 89%)",
 				"fill-opacity": {
 					"stops": [
 						[0, 1],
@@ -95,7 +95,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(135, 50%, 82%)",
+				"fill-color": "hsl(108, 34%, 83%)",
 				"fill-opacity": {
 					"stops": [
 						[0, 1],
@@ -116,7 +116,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(140, 60%, 75%)"
+				"fill-color": "hsl(114, 34%, 79%)"
 			},
 			"filter": ["in", "class", "forest", "tree"]
 		},
@@ -187,7 +187,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(140, 20%, 79%)",
+				"fill-color": "hsl(110, 14%, 81%)",
 				"fill-opacity": {
 					"stops": [
 						[9, 0.25],
@@ -226,7 +226,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(140, 30%, 85%)",
+				"fill-color": "hsl(110, 22%, 87%)",
 				"fill-opacity": {
 					"stops": [
 						[9, 0.25],
@@ -270,7 +270,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(135, 50%, 80%)",
+				"fill-color": "hsl(108, 32%, 83%)",
 				"fill-opacity": {
 					"stops": [
 						[9, 0.25],
@@ -291,7 +291,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(140, 60%, 75%)",
+				"fill-color": "hsl(114, 34%, 79%)",
 				"fill-opacity": 1
 			},
 			"metadata": {},
@@ -307,7 +307,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(135, 70%, 85%)",
+				"fill-color": "hsl(106, 38%, 86%)",
 				"fill-opacity": 1
 			},
 			"metadata": {},
@@ -337,9 +337,9 @@
 				"visibility": "visible"
 			},
 			"paint": {
-				"hillshade-accent-color": "hsl(140, 20%, 75%)",
-				"hillshade-highlight-color": "hsl(140, 10%, 95%)",
-				"hillshade-shadow-color": "hsl(140, 20%, 40%)"
+				"hillshade-accent-color": "hsl(115, 12%, 76%)",
+				"hillshade-highlight-color": "hsl(115, 8%, 95%)",
+				"hillshade-shadow-color": "hsl(115, 12%, 42%)"
 			}
 		},
 		{

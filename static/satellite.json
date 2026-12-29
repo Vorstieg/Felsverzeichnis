@@ -1,6 +1,6 @@
 {
 	"version": 8,
-	"glyphs": "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+	"glyphs": "https://api.maptiler.com/fonts/{fontstack}/{range}.pbf?key=LvnvMGe2SC2a134Y4UY9",
 	"sources": {
 		"globalImagery": {
 			"type": "raster",

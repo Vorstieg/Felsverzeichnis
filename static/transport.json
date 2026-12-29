@@ -32,7 +32,7 @@
 			"id": "Background",
 			"type": "background",
 			"paint": {
-				"background-color": "hsl(140, 40%, 90%)"
+				"background-color": "hsl(105, 24%, 92%)"
 			}
 		},
 		{
@@ -59,7 +59,7 @@
 				"visibility": "visible"
 			},
 			"paint": {
-				"fill-color": "hsl(140, 60%, 75%)",
+				"fill-color": "hsl(114, 34%, 79%)",
 				"fill-opacity": 0.7
 			},
 			"filter": ["in", "class", "forest", "tree"]
@@ -75,7 +75,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(140, 60%, 75%)",
+				"fill-color": "hsl(114, 34%, 79%)",
 				"fill-opacity": {
 					"stops": [
 						[7, 0.7],
@@ -96,7 +96,7 @@
 			},
 			"paint": {
 				"fill-antialias": true,
-				"fill-color": "hsl(135, 70%, 85%)",
+				"fill-color": "hsl(106, 38%, 86%)",
 				"fill-opacity": {
 					"stops": [
 						[7, 0.7],
@@ -157,7 +157,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(100, 20%, 94%)"
+				"fill-color": "hsl(100, 15%, 94%)"
 			},
 			"filter": [
 				"!in",
@@ -191,7 +191,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(100, 20%, 88%)"
+				"fill-color": "hsl(100, 15%, 88%)"
 			},
 			"filter": ["==", "class", "quarry"]
 		},
@@ -205,7 +205,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(100, 20%, 92%)"
+				"fill-color": "hsl(100, 15%, 92%)"
 			},
 			"filter": ["==", "class", "commercial"]
 		},
@@ -219,7 +219,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(100, 20%, 90%)"
+				"fill-color": "hsl(100, 15%, 90%)"
 			},
 			"filter": ["in", "class", "garages", "industrial"]
 		},
@@ -233,7 +233,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(120, 45%, 88%)"
+				"fill-color": "hsl(110, 24%, 88%)"
 			},
 			"filter": ["==", "class", "cemetery"]
 		},
@@ -247,7 +247,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(120, 45%, 86%)"
+				"fill-color": "hsl(108, 32%, 85%)"
 			},
 			"filter": ["in", "class", "stadium", "pitch", "track"]
 		},
@@ -275,7 +275,7 @@
 			},
 			"paint": {
 				"fill-antialias": false,
-				"fill-color": "hsl(100, 25%, 90%)"
+				"fill-color": "hsl(100, 18%, 90%)"
 			},
 			"filter": ["in", "class", "college", "kindergarten", "school", "university"]
 		},

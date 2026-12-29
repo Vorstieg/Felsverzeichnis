@@ -126,6 +126,47 @@
 		colors.routeTypes['sports-climbing']
 	];
 
+	const placeTypeLabelColor: ExpressionSpecification = [
+		'match',
+		placeType,
+		'sports-climbing',
+		colors.routeTypeLabels['sports-climbing'],
+		'multi-pitch',
+		colors.routeTypeLabels['multi-pitch'],
+		'bouldering',
+		colors.routeTypeLabels.bouldering,
+		'trad',
+		colors.routeTypeLabels.trad,
+		'alpine-tour',
+		colors.routeTypeLabels['alpine-tour'],
+		'via-ferrata',
+		colors.routeTypeLabels['via-ferrata'],
+		colors.routeTypeLabels['sports-climbing']
+	];
+
+	const placeTypePolygonColor: ExpressionSpecification = [
+		'match',
+		placeType,
+		'sports-climbing',
+		colors.routeTypes['sports-climbing'],
+		'multi-pitch',
+		colors.routeTypeLabels['multi-pitch'],
+		'bouldering',
+		colors.routeTypes.bouldering,
+		'trad',
+		colors.routeTypes.trad,
+		'alpine-tour',
+		colors.routeTypes['alpine-tour'],
+		'via-ferrata',
+		colors.routeTypes['via-ferrata'],
+		colors.routeTypes['sports-climbing']
+	];
+
+	const isMultiPitch: ExpressionSpecification = ['==', placeType, 'multi-pitch'];
+	const defaultPolygonFillOpacity: ExpressionSpecification = ['case', isMultiPitch, 0.2, 0.12];
+	const selectedPolygonFillOpacity: ExpressionSpecification = ['case', isMultiPitch, 0.26, 0.18];
+	const defaultPolygonLineOpacity: ExpressionSpecification = ['case', isMultiPitch, 0.85, 0.7];
+
 	const isAreaKind: ExpressionSpecification = [
 		'in',
 		['get', 'kind'],
@@ -153,18 +194,19 @@
 			'symbol-z-order': 'source',
 			'text-optional': true,
 			'text-field': ['get', 'name'],
-			'text-offset': [0, 1.8],
+			'text-offset': [0, 1.3],
 			'text-anchor': 'top',
-			'text-font': ['Noto Sans Bold'],
-			'text-size': 14,
+			'text-font': ['Roboto Medium', 'Noto Sans Medium'],
+			'text-size': 13,
+			'text-line-height': 1.15,
 			visibility: 'visible',
-			'text-max-width': 8
+			'text-max-width': 9
 		},
 		paint: {
-			'text-color': colors.text.ink,
-			'text-halo-blur': 0,
+			'text-color': placeTypeLabelColor,
+			'text-halo-blur': 0.25,
 			'text-halo-color': colors.text.white,
-			'text-halo-width': 3,
+			'text-halo-width': 1.75,
 			'icon-opacity': ['step', ['zoom'], 0, 13.5, 1],
 			'icon-opacity-transition': { duration: 400 },
 			'text-opacity': ['step', ['zoom'], 0, 13.5, 1],
@@ -252,8 +294,14 @@
 		source: 'places',
 		filter: defaultCragFilter,
 		paint: {
-			'fill-color': placeTypeColor,
-			'fill-opacity': ['step', ['zoom'], 0.12, 16, ['case', ['get', 'hasSectors'], 0, 0.12]]
+			'fill-color': placeTypePolygonColor,
+			'fill-opacity': [
+				'step',
+				['zoom'],
+				defaultPolygonFillOpacity,
+				16,
+				['case', ['get', 'hasSectors'], 0, defaultPolygonFillOpacity]
+			]
 		}
 	};
 
@@ -281,9 +329,9 @@
 		source: 'places',
 		filter: defaultCragFilter,
 		paint: {
-			'line-color': placeTypeColor,
+			'line-color': placeTypePolygonColor,
 			'line-width': 2,
-			'line-opacity': 0.7,
+			'line-opacity': defaultPolygonLineOpacity,
 			'line-dasharray': ['case', ['get', 'hasSectors'], ['literal', [2, 2]], ['literal', [1]]]
 		}
 	};
@@ -300,7 +348,7 @@
 		type: 'fill',
 		source: 'places',
 		filter: defaultSectorFilter,
-		paint: { 'fill-color': placeTypeColor, 'fill-opacity': 0.12 }
+		paint: { 'fill-color': placeTypePolygonColor, 'fill-opacity': defaultPolygonFillOpacity }
 	};
 
 	const sectorSelectedCasingLayer: LayerSpecification = {
@@ -327,7 +375,11 @@
 		source: 'places',
 		filter: defaultSectorFilter,
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
-		paint: { 'line-color': placeTypeColor, 'line-width': 2, 'line-opacity': 0.7 }
+		paint: {
+			'line-color': placeTypePolygonColor,
+			'line-width': 2,
+			'line-opacity': defaultPolygonLineOpacity
+		}
 	};
 
 	const accessLineOutlineLayer: LayerSpecification = {
@@ -363,6 +415,14 @@
 		'hut',
 		colors.routeTypes.trad,
 		'#000000'
+	];
+
+	const accessPointLabelColor: ExpressionSpecification = [
+		'match',
+		['get', 'kind'],
+		'hut',
+		colors.routeTypeLabels.trad,
+		'#1f2937'
 	];
 
 	const accessDotsLayer: LayerSpecification = {
@@ -422,16 +482,18 @@
 			],
 			'text-optional': true,
 			'text-field': ['get', 'name'],
-			'text-offset': [0, 1.8],
+			'text-offset': [0, 1.85],
 			'text-anchor': 'top',
-			'text-font': ['Noto Sans Bold'],
-			'text-size': 14,
-			'text-max-width': 8
+			'text-font': ['Roboto Medium', 'Noto Sans Medium'],
+			'text-size': 13,
+			'text-line-height': 1.15,
+			'text-max-width': 9
 		},
 		paint: {
-			'text-color': colors.text.ink,
+			'text-color': accessPointLabelColor,
+			'text-halo-blur': 0.25,
 			'text-halo-color': colors.text.white,
-			'text-halo-width': 3,
+			'text-halo-width': 1.75,
 			'icon-opacity': ['step', ['zoom'], 0, 13.5, 1],
 			'icon-opacity-transition': { duration: 400 },
 			'text-opacity': ['step', ['zoom'], 0, 13.5, 1],
@@ -1379,17 +1441,17 @@
 			setLayerPaint('area-line', 'line-opacity', 0.75);
 			setLayerPaint('area-line', 'line-dasharray', [3, 2]);
 
-			setLayerPaint('crag-fill', 'fill-color', placeTypeColor);
+			setLayerPaint('crag-fill', 'fill-color', placeTypePolygonColor);
 			setLayerPaint('crag-fill', 'fill-opacity', [
 				'step',
 				['zoom'],
-				0.12,
+				defaultPolygonFillOpacity,
 				16,
-				['case', ['get', 'hasSectors'], 0, 0.12]
+				['case', ['get', 'hasSectors'], 0, defaultPolygonFillOpacity]
 			]);
-			setLayerPaint('crag-line', 'line-color', placeTypeColor);
+			setLayerPaint('crag-line', 'line-color', placeTypePolygonColor);
 			setLayerPaint('crag-line', 'line-width', 2);
-			setLayerPaint('crag-line', 'line-opacity', 0.7);
+			setLayerPaint('crag-line', 'line-opacity', defaultPolygonLineOpacity);
 			setLayerPaint('crag-line', 'line-dasharray', [
 				'case',
 				['get', 'hasSectors'],
@@ -1397,15 +1459,15 @@
 				['literal', [1]]
 			]);
 
-			setLayerPaint('sector-fill', 'fill-color', placeTypeColor);
-			setLayerPaint('sector-fill', 'fill-opacity', 0.12);
-			setLayerPaint('sector-line', 'line-color', placeTypeColor);
+			setLayerPaint('sector-fill', 'fill-color', placeTypePolygonColor);
+			setLayerPaint('sector-fill', 'fill-opacity', defaultPolygonFillOpacity);
+			setLayerPaint('sector-line', 'line-color', placeTypePolygonColor);
 			setLayerPaint('sector-line', 'line-width', 2);
-			setLayerPaint('sector-line', 'line-opacity', 0.7);
+			setLayerPaint('sector-line', 'line-opacity', defaultPolygonLineOpacity);
 			setLayerPaint('places-dots', 'circle-color', placeTypeColor);
 			setLayerPaint('places-dots', 'circle-opacity', ['step', ['zoom'], 1, 13.5, 0]);
 			setLayerPaint('places-dots', 'circle-stroke-opacity', ['step', ['zoom'], 1, 13.5, 0]);
-			setLayerPaint('places', 'text-color', 'rgba(47,57,72,1)');
+			setLayerPaint('places', 'text-color', placeTypeLabelColor);
 			setLayerPaint('places', 'icon-opacity', ['step', ['zoom'], 0, 13.5, 1]);
 			setLayerPaint('places', 'text-opacity', ['step', ['zoom'], 0, 13.5, 1]);
 			setLayerLayout('places', 'symbol-sort-key', 0);
@@ -1509,22 +1571,32 @@
 			['literal', [3, 2]]
 		]);
 
-		setLayerPaint('crag-fill', 'fill-color', placeTypeColor);
+		setLayerPaint('crag-fill', 'fill-color', placeTypePolygonColor);
 		setLayerPaint('crag-fill', 'fill-opacity', [
 			'step',
 			['zoom'],
-			['case', isPolygonExactMatch, 0.18, 0.12],
+			['case', isPolygonExactMatch, selectedPolygonFillOpacity, defaultPolygonFillOpacity],
 			16,
-			['case', isPolygonExactMatch, 0.18, ['case', ['get', 'hasSectors'], 0, 0.12]]
+			[
+				'case',
+				isPolygonExactMatch,
+				selectedPolygonFillOpacity,
+				['case', ['get', 'hasSectors'], 0, defaultPolygonFillOpacity]
+			]
 		]);
 		setLayerPaint('crag-line', 'line-color', [
 			'case',
 			isPolygonExactMatch,
 			'#dc2626',
-			placeTypeColor
+			placeTypePolygonColor
 		]);
 		setLayerPaint('crag-line', 'line-width', ['case', isPolygonExactMatch, 2.5, 2]);
-		setLayerPaint('crag-line', 'line-opacity', ['case', isPolygonExactMatch, 0.9, 0.7]);
+		setLayerPaint('crag-line', 'line-opacity', [
+			'case',
+			isPolygonExactMatch,
+			0.9,
+			defaultPolygonLineOpacity
+		]);
 		setLayerPaint('crag-line', 'line-dasharray', [
 			'case',
 			isPolygonExactMatch,
@@ -1532,16 +1604,26 @@
 			['case', ['get', 'hasSectors'], ['literal', [2, 2]], ['literal', [1]]]
 		]);
 
-		setLayerPaint('sector-fill', 'fill-color', placeTypeColor);
-		setLayerPaint('sector-fill', 'fill-opacity', ['case', isPolygonExactMatch, 0.18, 0.12]);
+		setLayerPaint('sector-fill', 'fill-color', placeTypePolygonColor);
+		setLayerPaint('sector-fill', 'fill-opacity', [
+			'case',
+			isPolygonExactMatch,
+			selectedPolygonFillOpacity,
+			defaultPolygonFillOpacity
+		]);
 		setLayerPaint('sector-line', 'line-color', [
 			'case',
 			isPolygonExactMatch,
 			'#dc2626',
-			placeTypeColor
+			placeTypePolygonColor
 		]);
 		setLayerPaint('sector-line', 'line-width', ['case', isPolygonExactMatch, 2.5, 2]);
-		setLayerPaint('sector-line', 'line-opacity', ['case', isPolygonExactMatch, 0.9, 0.7]);
+		setLayerPaint('sector-line', 'line-opacity', [
+			'case',
+			isPolygonExactMatch,
+			0.9,
+			defaultPolygonLineOpacity
+		]);
 
 		// For dots, we set opacity to 0 when selected to avoid bleed-through
 		setLayerPaint('places-dots', 'circle-opacity', [
@@ -1559,8 +1641,8 @@
 			0
 		]);
 
-		// Change text color to red instantly
-		setLayerPaint('places', 'text-color', ['case', isExactMatch, '#dc2626', 'rgba(47,57,72,1)']);
+		// Change text color to red instantly for the selected marker, keeping marker colors for others
+		setLayerPaint('places', 'text-color', ['case', isExactMatch, '#dc2626', placeTypeLabelColor]);
 
 		// For icons and text, make sure the selected marker is visible at all zoom levels
 		setLayerPaint('places', 'icon-opacity', [
