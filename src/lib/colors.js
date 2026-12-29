@@ -35,7 +35,7 @@ export const colors = Object.freeze({
 		'via-ferrata': '#ec4899'
 	}),
 	routeTypeLabels: Object.freeze({
-		'sports-climbing': '#1d4ed8',
+		'sports-climbing': '#2b72e6',
 		'multi-pitch': '#047857',
 		bouldering: '#c2410c',
 		trad: '#b91c1c',
