@@ -76,6 +76,8 @@
 		locations={$page.data.locations ?? []}
 		access={$page.data.access}
 		topoPaths={activeTopoPaths}
+		topo={$page.data.topo ?? null}
+		cragPathUrl={$page.data.cragPathUrl ?? null}
 		accessKey={$page.url.pathname +
 			':' +
 			($page.data.access?.features || []).map((feature) => feature.id || '').join(',')}

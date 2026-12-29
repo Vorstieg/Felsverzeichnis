@@ -8,11 +8,17 @@
 				"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
 			],
 			"tileSize": 256,
+			"maxzoom": 19,
 			"attribution": "&copy; Esri, Earthstar Geographics"
 		},
 		"globalTerrainSource": {
 			"type": "raster-dem",
-			"url": "https://tiles.mapterhorn.com/tilejson.json"
+			"tiles": ["carved-dem://https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"],
+			"encoding": "terrarium",
+			"tileSize": 512,
+			"minzoom": 0,
+			"maxzoom": 16,
+			"attribution": "<a href=\"https://mapterhorn.com/attribution\" target=\"_blank\">&copy; Mapterhorn</a>"
 		},
 		"routes": {
 			"type": "geojson",
@@ -109,6 +115,34 @@
 			}
 		},
 		{
+			"id": "routes-outline",
+			"type": "line",
+			"source": "routes",
+			"layout": {
+				"line-join": "round",
+				"line-cap": "round"
+			},
+			"paint": {
+				"line-color": "#ffffff",
+				"line-width": 7,
+				"line-opacity": 1
+			}
+		},
+		{
+			"id": "routes",
+			"type": "line",
+			"source": "routes",
+			"layout": {
+				"line-join": "round",
+				"line-cap": "round"
+			},
+			"paint": {
+				"line-color": "#12538b",
+				"line-width": 5,
+				"line-opacity": 1
+			}
+		},
+		{
 			"id": "satellite-road-labels",
 			"type": "symbol",
 			"source": "maptiler_planet",
@@ -192,34 +226,6 @@
 				"text-halo-color": "rgba(15, 23, 42, 0.9)",
 				"text-halo-width": 1.5,
 				"text-halo-blur": 0.5
-			}
-		},
-		{
-			"id": "routes-outline",
-			"type": "line",
-			"source": "routes",
-			"layout": {
-				"line-join": "round",
-				"line-cap": "round"
-			},
-			"paint": {
-				"line-color": "#ffffff",
-				"line-width": 7,
-				"line-opacity": 1
-			}
-		},
-		{
-			"id": "routes",
-			"type": "line",
-			"source": "routes",
-			"layout": {
-				"line-join": "round",
-				"line-cap": "round"
-			},
-			"paint": {
-				"line-color": "#12538b",
-				"line-width": 5,
-				"line-opacity": 1
 			}
 		}
 	],

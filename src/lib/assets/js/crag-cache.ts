@@ -164,6 +164,9 @@ export function createCragCache({
 					const res = await fetch(url);
 					if (res.ok) await safePut(cache, url, res);
 				};
+				const has3DTiles = files.some(
+					(file) => file.type === 'file' && file.name === 'tileset.json'
+				);
 
 				const jsonUrls = files
 					.filter((file) => file.type === 'file' && file.name.endsWith('.json'))
@@ -175,7 +178,10 @@ export function createCragCache({
 				const otherUrls = files
 					.filter(
 						(file) =>
-							file.type === 'file' && !file.name.endsWith('.json') && file.name !== 'hash.txt'
+							file.type === 'file' &&
+							!file.name.endsWith('.json') &&
+							file.name !== 'hash.txt' &&
+							!(has3DTiles && file.name.endsWith('.glb'))
 					)
 					.map((file) => `${prefix}/${file.path}`);
 
