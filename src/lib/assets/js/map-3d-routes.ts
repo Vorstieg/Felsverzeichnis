@@ -11,6 +11,7 @@ export interface Route3DVisualSpec {
 	name: string;
 	gradeValue?: string;
 	color: string;
+	labelColor: string;
 	points3D: [number, number, number][];
 	orientation3D?: [number, number, number];
 	cragPath: string;
@@ -76,6 +77,19 @@ const extractGradeValue = (grade: unknown): string | undefined =>
 			? grade.value
 			: undefined;
 
+const MAP_ROUTE_GRADE_COLORS: Record<string, string> = {
+	[colors.topo.gradeEasy]: colors.mapRoutes.gradeEasy,
+	[colors.topo.grade5]: colors.mapRoutes.grade5,
+	[colors.topo.grade6Low]: colors.mapRoutes.grade6Low,
+	[colors.topo.grade6High7Low]: colors.mapRoutes.grade6High7Low,
+	[colors.topo.grade7High]: colors.mapRoutes.grade7High,
+	[colors.topo.grade8]: colors.mapRoutes.grade8,
+	[colors.topo.grade9]: colors.mapRoutes.grade9,
+	[colors.topo.gradeUnknown]: colors.mapRoutes.gradeUnknown
+};
+
+const toMapRouteColor = (color: string): string => MAP_ROUTE_GRADE_COLORS[color] ?? color;
+
 export function extract3DRouteSpecs(
 	topo: FelsTopoDocument | null | undefined,
 	cragPath: string
@@ -86,10 +100,14 @@ export function extract3DRouteSpecs(
 	for (const route of topo.routes) {
 		const routeId = String(route.id);
 		const preferredType = getPreferredClimbingType(route.type);
-		const typeColor =
+		const rawTypeColor =
 			(preferredType && (colors.routeTypes as Record<string, string>)[preferredType]) ||
 			colors.topoPaths.main;
-		const baseColor = route.grade ? getGradeColor(route.grade) : typeColor;
+		const typeColor =
+			(preferredType && (colors.mapRoutes as Record<string, string>)[preferredType]) ||
+			colors.topoPaths.main;
+		const rawBaseColor = route.grade ? getGradeColor(route.grade) : rawTypeColor;
+		const baseColor = route.grade ? toMapRouteColor(rawBaseColor) : typeColor;
 		const orientation3D =
 			Array.isArray(route.orientation3D) && route.orientation3D.length === 3
 				? (route.orientation3D as [number, number, number])
@@ -103,12 +121,15 @@ export function extract3DRouteSpecs(
 		) => {
 			if (!Array.isArray(item.points3D) || item.points3D.length < 2) return;
 			const fallbackColor = isVariant ? colors.topoPaths.variant : baseColor;
+			const rawFallbackColor = isVariant ? colors.topoPaths.variant : rawBaseColor;
+			const rawColor = item.grade ? getGradeColor(item.grade) : rawFallbackColor;
 			specs.push({
 				routeId: String(item.id),
 				...(parentId ? { parentId } : {}),
 				name: item.name || route.name || String(item.id),
 				gradeValue: extractGradeValue(item.grade) || routeGrade,
-				color: item.grade ? getGradeColor(item.grade) : fallbackColor,
+				color: item.grade ? toMapRouteColor(rawColor) : fallbackColor,
+				labelColor: rawColor,
 				points3D: item.points3D as [number, number, number][],
 				orientation3D,
 				cragPath,
@@ -334,13 +355,13 @@ export function build3DRouteMeshes(
 		);
 		casingMesh.visible = highlighted;
 
-		// transparent:true + opacity:1 + depthWrite:true keeps routes in Three.js's sorted pass
+		// transparent:true + depthWrite:true keeps routes in Three.js's sorted pass
 		// so they always render after rock meshes (renderOrder 0).
 		const coreMat = new THREE.MeshBasicMaterial({
 			color: highlighted ? colors.topo.routeSelected : spec.color,
 			side: THREE.DoubleSide,
 			transparent: true,
-			opacity: 1,
+			opacity: highlighted ? 1 : 0.85,
 			depthWrite: true
 		});
 		const coreMesh = configure(
@@ -409,6 +430,7 @@ export function update3DRouteHighlights(
 		if (h.highlighted === next) continue;
 		h.highlighted = next;
 		h.coreMat.color.set(next ? colors.topo.routeSelected : h.baseColor);
+		h.coreMat.opacity = next ? 1 : 0.85;
 		h.casingMesh.visible = next;
 		const order = next ? 4 : 2;
 		h.coreMesh.renderOrder = order;
@@ -498,7 +520,7 @@ export function project3DRouteLabels(params: {
 			routeId: spec.routeId,
 			cragPath: spec.cragPath || params.cragPath,
 			text,
-			color: spec.color,
+			color: spec.labelColor,
 			x: Math.round(x),
 			y: Math.round(y),
 			distance: clipW,

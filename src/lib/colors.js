@@ -49,11 +49,27 @@ export const colors = Object.freeze({
 		variant: '#cccccc'
 	}),
 	topoPaths: Object.freeze({
-		main: '#3b82f6',
-		approach: '#eab308',
-		descent: '#eab308',
-		variant: '#cccccc',
-		fixedRope: '#1d70b8'
+		main: '#4b7ec9',
+		approach: '#caa036',
+		descent: '#caa036',
+		variant: '#b5bcc6',
+		fixedRope: '#3b6fa0'
+	}),
+	mapRoutes: Object.freeze({
+		'sports-climbing': '#4b7ec9',
+		'multi-pitch': '#2d8a6a',
+		bouldering: '#d47a3f',
+		trad: '#c95252',
+		'alpine-tour': '#7c63b8',
+		'via-ferrata': '#c45d8c',
+		gradeEasy: '#4d9e6b',
+		grade5: '#83a844',
+		grade6Low: '#d4af45',
+		grade6High7Low: '#d47a3f',
+		grade7High: '#c95252',
+		grade8: '#9463b8',
+		grade9: '#c45d8c',
+		gradeUnknown: '#9ca3af'
 	}),
 	topo: Object.freeze({
 		route: '#ffdf12',

@@ -329,6 +329,7 @@ describe('map-3d-tiles-layer utilities and controller', () => {
 		const layer = createMap3DTilesLayer({
 			fetchFn: fetchMock,
 			highResMinZoom: 17.5,
+			routeMinZoom: 16.0,
 			initialEntries: [
 				{
 					id: 'efeugrat',
@@ -368,8 +369,14 @@ describe('map-3d-tiles-layer utilities and controller', () => {
 			topoUrl: '/3dtiles/efeugrat/efeugrat-topo.json'
 		});
 
-		// Render at zoom 16 (uses LOD0) with an orthographic-like scale matrix so [-10, 10] fits in NDC [-1, 1]
+		// Below routeMinZoom (15 < 16), the 3D model still renders but routes are hidden and not raycastable
+		currentZoom = 15;
 		const projMatrix = new THREE.Matrix4().makeScale(0.1, 0.1, 0.01);
+		layer.render({}, { defaultProjectionData: { mainMatrix: projMatrix.elements } });
+		expect(layer.handlePointerMove({ x: 400, y: 300 })).toBeNull();
+
+		// Render at zoom 16 (uses LOD0, routes visible) with an orthographic-like scale matrix so [-10, 10] fits in NDC [-1, 1]
+		currentZoom = 16;
 		layer.render({}, { defaultProjectionData: { mainMatrix: projMatrix.elements } });
 
 		// Raycast at the center of the viewport (400, 300 -> NDC 0, 0) where route-1 passes through (0, 0, 0)

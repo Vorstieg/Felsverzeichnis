@@ -505,11 +505,12 @@
 		id: 'topo-paths-outline',
 		type: 'line',
 		source: 'topo-paths',
+		minzoom: 13.5,
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
 		paint: {
 			'line-color': colors.text.white,
 			'line-width': 6.5,
-			'line-opacity': 0.95
+			'line-opacity': 0.9
 		}
 	};
 
@@ -517,6 +518,7 @@
 		id: 'topo-paths',
 		type: 'line',
 		source: 'topo-paths',
+		minzoom: 13.5,
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
 		paint: {
 			'line-color': [
@@ -526,17 +528,17 @@
 					'match',
 					['get', 'routeType'],
 					'sports-climbing',
-					colors.routeTypes['sports-climbing'],
+					colors.mapRoutes['sports-climbing'],
 					'multi-pitch',
-					colors.routeTypes['multi-pitch'],
+					colors.mapRoutes['multi-pitch'],
 					'bouldering',
-					colors.routeTypes.bouldering,
+					colors.mapRoutes.bouldering,
 					'trad',
-					colors.routeTypes.trad,
+					colors.mapRoutes.trad,
 					'alpine-tour',
-					colors.routeTypes['alpine-tour'],
+					colors.mapRoutes['alpine-tour'],
 					'via-ferrata',
-					colors.routeTypes['via-ferrata'],
+					colors.mapRoutes['via-ferrata'],
 					colors.topoPaths.main
 				],
 				[
@@ -560,7 +562,7 @@
 				['literal', [0.1, 1.8]],
 				['literal', [1]]
 			],
-			'line-opacity': 0.9
+			'line-opacity': 0.85
 		}
 	};
 
@@ -568,6 +570,7 @@
 		id: 'topo-paths-selected-glow',
 		type: 'line',
 		source: 'topo-paths',
+		minzoom: 13.5,
 		filter: ['==', ['get', 'role'], 'impossible_none'],
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
 		paint: {
@@ -581,6 +584,7 @@
 		id: 'topo-paths-selected-casing',
 		type: 'line',
 		source: 'topo-paths',
+		minzoom: 13.5,
 		filter: ['==', ['get', 'role'], 'impossible_none'],
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
 		paint: {
@@ -594,6 +598,7 @@
 		id: 'topo-paths-selected',
 		type: 'line',
 		source: 'topo-paths',
+		minzoom: 13.5,
 		filter: ['==', ['get', 'role'], 'impossible_none'],
 		layout: { 'line-cap': 'round', 'line-join': 'round' },
 		paint: {

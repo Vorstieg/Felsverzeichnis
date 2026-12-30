@@ -78,6 +78,7 @@ export function createMap3DTilesLayer(
 		fetchFn?: typeof fetch;
 		initialEntries?: Map3DTilesEntryConfig[];
 		highResMinZoom?: number;
+		routeMinZoom?: number;
 		labelMinZoom?: number;
 		labelFullNameMinZoom?: number;
 		labelMaxDistance?: number;
@@ -87,6 +88,7 @@ export function createMap3DTilesLayer(
 	const basePath = (options.basePath ?? '').replace(/\/+$/, '');
 	const fetchFn = options.fetchFn ?? (typeof fetch !== 'undefined' ? fetch : undefined);
 	const highResMinZoom = options.highResMinZoom ?? 17.0;
+	const routeMinZoom = options.routeMinZoom ?? 17.0;
 	const labelMinZoom = options.labelMinZoom ?? 18.5;
 	const labelFullNameMinZoom = options.labelFullNameMinZoom ?? 21.2;
 	const labelMaxDistance = options.labelMaxDistance ?? 115.0;
@@ -529,9 +531,10 @@ export function createMap3DTilesLayer(
 			const farPt = new THREE.Vector3(ndcX, ndcY, 1).applyMatrix4(invMvp);
 			raycaster.ray.set(nearPt, farPt.sub(nearPt).normalize());
 
-			const routeHit = instance.routeMeshes.length
-				? raycaster.intersectObjects(instance.routeMeshes, true)[0]
-				: null;
+			const routeHit =
+				instance.routesGroup.visible && instance.routeMeshes.length
+					? raycaster.intersectObjects(instance.routeMeshes, true)[0]
+					: null;
 			if (routeHit && (!best || routeHit.distance < best.distance)) {
 				const ud = routeHit.object.userData as {
 					routeId?: string;
@@ -695,6 +698,9 @@ export function createMap3DTilesLayer(
 					instance.childrenGroup.visible = false;
 					instance.lod0Group.visible = true;
 				}
+
+				const showRoutes = zoom >= routeMinZoom;
+				instance.routesGroup.visible = showRoutes;
 
 				const alt = resolveEffectiveAltitude(instance);
 				if (typeof getMatrixForModel === 'function') {

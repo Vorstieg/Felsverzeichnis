@@ -284,12 +284,13 @@
 		id: 'route-dots-selected',
 		type: 'circle',
 		source: 'route-dots',
+		minzoom: 16,
 		filter: ['==', ['get', 'routeId'], ''],
 		paint: {
-			'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 9, 18, 12, 21, 14],
+			'circle-radius': ['interpolate', ['linear'], ['zoom'], 16, 6, 18, 7.5, 21, 9],
 			'circle-color': colors.topo.routeSelected,
-			'circle-opacity': 0.35,
-			'circle-stroke-width': 2.5,
+			'circle-opacity': 0.32,
+			'circle-stroke-width': 2,
 			'circle-stroke-color': '#ffffff'
 		}
 	};
@@ -298,12 +299,13 @@
 		id: 'route-dots',
 		type: 'circle',
 		source: 'route-dots',
+		minzoom: 16,
 		paint: {
-			'circle-radius': ['interpolate', ['linear'], ['zoom'], 14, 4.5, 17, 6.5, 20, 8],
+			'circle-radius': ['interpolate', ['linear'], ['zoom'], 16, 3, 18, 4, 21, 5],
 			'circle-color': ['get', 'color'],
-			'circle-stroke-width': 2,
+			'circle-stroke-width': 1.5,
 			'circle-stroke-color': '#ffffff',
-			'circle-opacity': 0.95
+			'circle-opacity': 0.9
 		}
 	};
 
@@ -316,7 +318,7 @@
 			'text-field': ['get', 'label'],
 			'text-size': 11,
 			'text-font': ['Noto Sans Bold'],
-			'text-offset': [0, -1.2],
+			'text-offset': [0, -0.95],
 			'text-anchor': 'bottom',
 			'text-optional': true
 		},
